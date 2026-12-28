@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: SlateUI
+## Notes: A flat, customizable bottom layout and window skin.
+## Version: 0.1.0
+## SavedVariables: SlateUIDB
+
+SlateUI.lua
