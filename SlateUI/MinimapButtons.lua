@@ -13,6 +13,7 @@ local deferred = false
 local perPage = 18
 local columns = 6
 local unpackValues = unpack or table.unpack
+local iconSize = 26
 
 local function savePoints(button)
     local points = {}
@@ -20,6 +21,41 @@ local function savePoints(button)
         points[i] = { button:GetPoint(i) }
     end
     return points
+end
+
+local function restorePoints(region, points)
+    region:ClearAllPoints()
+    for _, point in ipairs(points) do
+        region:SetPoint(unpackValues(point, 1, 5))
+    end
+end
+
+local function styleLauncher(record)
+    if not record.icon then return end
+    for _, decoration in ipairs(record.decorations) do
+        local alpha = decoration.region:GetAlpha()
+        if alpha ~= 0 then
+            decoration.alpha = alpha
+            decoration.region:SetAlpha(0)
+        end
+    end
+    local icon = record.icon.region
+    local point, relative, relativePoint, x, y = icon:GetPoint(1)
+    local sizeChanged = icon:GetWidth() ~= iconSize or icon:GetHeight() ~= iconSize
+    local pointChanged = icon:GetNumPoints() ~= 1 or point ~= "CENTER" or relative ~= record.button
+        or relativePoint ~= "CENTER" or x ~= 0 or y ~= 0
+    if record.icon.styled then
+        if sizeChanged then
+            record.icon.width, record.icon.height = icon:GetWidth(), icon:GetHeight()
+        end
+        if pointChanged then record.icon.points = savePoints(icon) end
+    end
+    if sizeChanged then icon:SetSize(iconSize, iconSize) end
+    if pointChanged then
+        icon:ClearAllPoints()
+        icon:SetPoint("CENTER", record.button, "CENTER", 0, 0)
+    end
+    record.icon.styled = true
 end
 
 local function rememberExternalPosition(record)
@@ -48,9 +84,14 @@ local function restoreButton(record)
     button:SetFrameStrata(record.strata)
     button:SetFrameLevel(record.level)
     if record.forcedAlpha then button:SetAlpha(record.alpha) end
-    button:ClearAllPoints()
-    for _, point in ipairs(record.points) do
-        button:SetPoint(unpackValues(point, 1, 5))
+    restorePoints(button, record.points)
+    if record.icon then
+        local icon = record.icon.region
+        icon:SetSize(record.icon.width, record.icon.height)
+        restorePoints(icon, record.icon.points)
+        for _, decoration in ipairs(record.decorations) do
+            decoration.region:SetAlpha(decoration.alpha)
+        end
     end
     record.slot:Hide()
 end
@@ -78,6 +119,7 @@ local function collect(button)
     if not slot then
         slot = CreateFrame("Frame", nil, panel)
         slot:SetSize(32, 32)
+        slot:SetClipsChildren(true)
         slot:SetFrameLevel(panel:GetFrameLevel() + 1)
     end
     local record = {
@@ -93,6 +135,20 @@ local function collect(button)
     }
     records[#records + 1] = record
     byButton[button] = record
+    if record.name:match("^LibDBIcon10_") and button.icon
+        and button.icon.IsObjectType and button.icon:IsObjectType("Texture") then
+        record.icon = {
+            region = button.icon, width = button.icon:GetWidth(), height = button.icon:GetHeight(),
+            points = savePoints(button.icon),
+        }
+        record.decorations = {}
+        for _, region in pairs({ border = button.border, background = button.background }) do
+            if region.GetAlpha and region.SetAlpha then
+                record.decorations[#record.decorations + 1] = { region = region, alpha = region:GetAlpha() }
+            end
+        end
+        styleLauncher(record)
+    end
     button:SetParent(slot)
     button:SetScale(28 / math.max(1, button:GetWidth(), button:GetHeight()))
     button:SetFrameStrata(panel:GetFrameStrata())
@@ -145,7 +201,11 @@ local function redraw()
     for _, record in ipairs(records) do
         if not displayed[record] and record.slot:IsShown() then record.slot:Hide() end
     end
-    pageLabel:SetText(#visible == 0 and "No addon buttons" or (page .. " / " .. pageCount))
+    pageLabel:SetText(#visible == 0 and "No addon buttons" or ("Page " .. page .. " of " .. pageCount))
+    if previousButton:IsShown() ~= (pageCount > 1) then
+        previousButton:SetShown(pageCount > 1)
+        nextButton:SetShown(pageCount > 1)
+    end
     previousButton:SetEnabled(page > 1)
     nextButton:SetEnabled(page < pageCount)
 end
@@ -170,13 +230,17 @@ local function refresh()
     if not IsMouseButtonDown("LeftButton") then
         for _, record in ipairs(records) do positionButton(record) end
     end
-    for _, record in ipairs(records) do keepVisible(record) end
+    for _, record in ipairs(records) do
+        styleLauncher(record)
+        keepVisible(record)
+    end
     redraw()
 end
 
 local function makePageButton(text, point, x, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     button:SetSize(50, 20)
+    button:SetFrameLevel(panel:GetFrameLevel() + 5)
     button:SetPoint(point, panel, point, x, 7)
     button:SetText(text)
     button:SetScript("OnClick", onClick)

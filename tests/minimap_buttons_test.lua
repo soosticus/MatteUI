@@ -35,11 +35,13 @@ function frameMethods:GetFrameStrata() return self.strata or "MEDIUM" end
 function frameMethods:SetFrameLevel(level) self.level = level end
 function frameMethods:GetFrameLevel() return self.level or 1 end
 function frameMethods:SetClampedToScreen(value) self.clamped = value end
+function frameMethods:SetClipsChildren(value) self.clipsChildren = value end
 function frameMethods:EnableMouse() end
 function frameMethods:IsProtected() return self.protected end
 function frameMethods:IsShown() return self.shown end
 function frameMethods:Show() self.shown = true; self.shows = (self.shows or 0) + 1 end
 function frameMethods:Hide() self.shown = false; self.hides = (self.hides or 0) + 1 end
+function frameMethods:SetShown(value) if value then self:Show() else self:Hide() end end
 function frameMethods:SetEnabled(value) self.enabled = value end
 function frameMethods:SetText(value) self.text = value end
 function frameMethods:SetScript(name, callback) self.scripts[name] = callback end
@@ -106,6 +108,14 @@ local function makeIcon(name, parent)
 end
 
 local first = makeIcon("LibDBIcon10_First")
+first.icon = CreateFrame("Texture", nil, first)
+first.icon:SetSize(17, 17)
+first.icon:SetPoint("TOPLEFT", first, "TOPLEFT", 7, -5)
+first.border = CreateFrame("Texture", nil, first)
+first.border:SetSize(53, 53)
+first.border:SetAlpha(0.6)
+first.background = CreateFrame("Texture", nil, first)
+first.background:SetAlpha(0.8)
 icons.First = first
 local handler = function() end
 first:SetScript("OnClick", handler)
@@ -135,6 +145,11 @@ assert(SlateUIDB.collectButtons and settings.SLATEUI_COLLECT_BUTTONS.checkbox)
 local panel, toggle = SlateUIMinimapDrawer, SlateUIMinimapDrawerToggle
 assert(panel and toggle and not panel:IsShown() and toggle:IsShown())
 assert(first:GetParent():GetParent() == panel and standalone:GetParent():GetParent() == panel)
+assert(first:GetParent().clipsChildren, "oversized launcher artwork must be clipped to its slot")
+assert(first.border:GetAlpha() == 0 and first.background:GetAlpha() == 0)
+assert(first.icon:GetWidth() == 26 and first.icon:GetHeight() == 26)
+local iconPoint, iconRelative = first.icon:GetPoint(1)
+assert(iconPoint == "CENTER" and iconRelative == first)
 assert(standalone:GetAlpha() == 1 and standalone.fadeOut.stopped)
 standalone.fadeOut.stopped = false
 standalone.fadeOut.callback(standalone.fadeOut)
@@ -151,6 +166,13 @@ for _, frame in ipairs(frames) do
     if frame.text == "Next" then nextButton = frame end
 end
 assert(previous and nextButton and not previous.enabled and not nextButton.enabled)
+assert(not previous:IsShown() and not nextButton:IsShown())
+assert(previous:GetFrameLevel() > first:GetFrameLevel() and nextButton:GetFrameLevel() > first:GetFrameLevel())
+first.border:SetAlpha(0.4)
+first.background:SetAlpha(0.7)
+first.icon:SetSize(19, 20)
+timers[#timers].callback()
+assert(first.border:GetAlpha() == 0 and first.background:GetAlpha() == 0 and first.icon:GetWidth() == 26)
 hidden:Show()
 timers[#timers].callback()
 assert(hidden:GetParent():IsShown(), "an addon can show a previously hidden collected button")
@@ -168,9 +190,19 @@ for i = 1, 20 do
     icons[name] = makeIcon("LibDBIcon10_" .. name)
 end
 timers[#timers].callback()
-assert(nextButton.enabled and panel.fonts[1].text == "1 / 2")
+assert(previous:IsShown() and nextButton:IsShown() and not previous.enabled and nextButton.enabled
+    and panel.fonts[1].text == "Page 1 of 2")
 nextButton.scripts.OnClick()
-assert(previous.enabled and not nextButton.enabled and panel.fonts[1].text == "2 / 2")
+assert(previous.enabled and not nextButton.enabled and panel.fonts[1].text == "Page 2 of 2")
+assert(not icons.Extra1:GetParent():IsShown(), "buttons from other pages must not remain visible")
+for i = 1, 20 do icons["Extra" .. i]:Hide() end
+timers[#timers].callback()
+assert(panel.fonts[1].text == "Page 1 of 1" and not previous:IsShown() and not nextButton:IsShown(),
+    "removing visible buttons must clamp the page and hide unnecessary controls")
+for i = 1, 20 do icons["Extra" .. i]:Show() end
+timers[#timers].callback()
+assert(panel.fonts[1].text == "Page 1 of 2" and nextButton.enabled)
+nextButton.scripts.OnClick()
 previous.scripts.OnClick()
 
 first:ClearAllPoints()
@@ -195,6 +227,10 @@ local point, relative, relativePoint, x, y = first:GetPoint(1)
 assert(first:GetParent() == Minimap and point == "BOTTOM" and relative == Minimap
     and relativePoint == "BOTTOM" and x == 42 and y == 11)
 assert(first:GetScale() == 0.9 and first:GetFrameStrata() == "MEDIUM" and first:GetFrameLevel() == 7)
+local restoredPoint, restoredRelative, restoredRelativePoint, restoredX, restoredY = first.icon:GetPoint(1)
+assert(first.icon:GetWidth() == 19 and first.icon:GetHeight() == 20 and restoredPoint == "TOPLEFT"
+    and restoredRelative == first and restoredRelativePoint == "TOPLEFT" and restoredX == 7 and restoredY == -5)
+assert(first.border:GetAlpha() == 0.4 and first.background:GetAlpha() == 0.7)
 assert(standalone:GetAlpha() == 0, "disabling must restore a mouseover-only button's alpha")
 standalone.fadeOut.stopped = false
 standalone.fadeOut.callback(standalone.fadeOut)
@@ -207,4 +243,5 @@ local frameCount = #frames
 settings.SLATEUI_COLLECT_BUTTONS:SetValue(true)
 assert(#frames == frameCount, "re-enabling should reuse existing drawer slots")
 assert(first:GetParent():GetParent() == panel)
+assert(first.border:GetAlpha() == 0 and first.icon:GetWidth() == 26)
 print("Minimap button drawer checks passed")
