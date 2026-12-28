@@ -124,7 +124,9 @@ function CreateColorFromHexString(hex)
 end
 
 local chunk = assert(loadfile("SlateUI/SlateUI.lua"))
-chunk("SlateUI")
+local addon = {}
+assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
+chunk("SlateUI", addon)
 local eventFrame
 for _, object in ipairs(objects) do
     if object.events.ADDON_LOADED then eventFrame = object end
@@ -133,12 +135,14 @@ assert(eventFrame)
 local function event(name, arg) eventFrame.scripts.OnEvent(eventFrame, name, arg) end
 local function setting(name) return assert(registeredSettings["SLATEUI_" .. name]) end
 
+SlateUIDB = { collectButtons = false }
 event("ADDON_LOADED", "SlateUI")
 assert(SlateUIDB.theme == 1 and not SlateUIDB.layout and SlateUIDB.minimapSize == 200)
 assert(not ChatFrame1.point, "layout must be opt-in")
 SlashCmdList.SLATEUI("")
 assert(Settings.opened == "SlateUI" and Settings.category.name == "SlateUI")
 assert(setting("LAYOUT").control == "checkbox" and setting("THEME").control == "dropdown")
+assert(setting("COLLECT_BUTTONS").control == "checkbox" and not setting("COLLECT_BUTTONS"):GetValue())
 assert(#setting("THEME").options() == 3)
 assert(setting("MINIMAP_SIZE").options.min == 120 and setting("MINIMAP_SIZE").options.max == 360)
 setting("MINIMAP_SIZE"):SetValue(240)

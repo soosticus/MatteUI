@@ -1,4 +1,4 @@
-local addonName = ...
+local addonName, addon = ...
 local eventFrame = CreateFrame("Frame")
 
 local themes = {
@@ -67,6 +67,9 @@ local function surface(parent, opacity)
     surfaces[#surfaces + 1] = { background = background, edges = {}, opacity = opacity }
     flatBorder(parent)
 end
+
+addon.Surface = surface
+addon.Paint = paint
 
 local function makePanel()
     local panel = CreateFrame("Frame", nil, UIParent)
@@ -277,6 +280,7 @@ end
 local function createSettings()
     local category = Settings.RegisterVerticalLayoutCategory("SlateUI")
     local colorSettings = {}
+    addon.ButtonDrawer.RegisterSettings(category)
     layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.Boolean,
         "Standard layout", false, function() return not not SlateUIDB.layout end, function(value)
             SlateUIDB.layout = value
@@ -360,6 +364,7 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
             SlateUIDB.minimapSize = math.max(120, math.min(360, SlateUIDB.minimapSize))
         end
         makePanel()
+        addon.ButtonDrawer.Initialize()
         settingsCategory = createSettings()
         skinFrames()
     elseif SlateUIDB and settingsCategory and event == "ADDON_LOADED" then

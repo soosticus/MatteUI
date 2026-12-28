@@ -22,8 +22,10 @@ The layout is opt-in because it changes your chat positions, undocks those windo
 
 The layout uses Blizzard's existing minimap and action buttons, including their bindings and combat behavior; it does not create replacement buttons. The square minimap reports its shape to compatible minimap-button addons. Disable other addons' minimap, chat, or action-bar positioning features before testing to avoid competing layouts. Leatrix Plus also provides unrelated features that SlateUI does not replace.
 
+Addon minimap launchers are collected by default. Click **...** on the minimap to open the paged button drawer; the original buttons retain their addon-defined click and tooltip behavior. The collector supports LibDBIcon launchers and standalone buttons named as minimap buttons, while leaving map pins, Blizzard controls, protected buttons, and buttons already managed elsewhere alone. Buttons hidden by their addon remain hidden. Turn off **Collect minimap buttons** in SlateUI settings to return collected buttons to their previous parents and positions. Collection and restoration wait until combat ends. Disable competing minimap-button collectors to avoid conflicts.
+
 Matte surfaces cover the bottom area, action-button borders, tooltips, common frames, and registered UI panels, including panels loaded later. This is not yet a complete skin of every Blizzard window or its internal controls, and third-party addon windows are not specifically supported. The remaining Blizzard UI, pet and stance bars, ultrawide layout, and actual in-game behavior still need further work and validation.
 
 ## Validation
 
-Run `luac -p SlateUI/SlateUI.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
+Run `luac -p SlateUI/MinimapButtons.lua SlateUI/SlateUI.lua`, `lua tests/minimap_buttons_test.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
