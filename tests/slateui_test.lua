@@ -1,6 +1,6 @@
 local objects, registeredSettings = {}, {}
 local combat = false
-local savedChats = 0
+local layouts = 0
 
 local methods = {}
 function methods:SetPoint(...) self.point = { ... } end
@@ -51,6 +51,10 @@ ChatFrame2 = CreateFrame("Frame")
 ChatFrame2.isDocked = true
 Minimap = CreateFrame("Minimap")
 MinimapCluster = CreateFrame("Frame")
+function MinimapCluster:SetClampedToScreen(clamped)
+    self.clamped = clamped
+    layouts = layouts + 1
+end
 MinimapCluster.MinimapContainer = CreateFrame("Frame")
 MinimapCluster.MinimapContainer.PlayerCoords = CreateFrame("Frame")
 MinimapCluster.ZoneTextButton = CreateFrame("Button")
@@ -74,8 +78,8 @@ Enum = {
     ActionBarOrientation = { Horizontal = 3 },
 }
 function InCombatLockdown() return combat end
-function FCF_UnDockFrame(frame) frame.isDocked = false end
-function FCF_SavePositionAndDimensions() savedChats = savedChats + 1 end
+function FCF_UnDockFrame() error("chat frames must be left alone") end
+function FCF_SavePositionAndDimensions() error("chat frames must be left alone") end
 function hooksecurefunc(object, name, callback)
     if type(object) == "table" then object.hooks[name] = callback end
 end
@@ -138,7 +142,7 @@ local function setting(name) return assert(registeredSettings["SLATEUI_" .. name
 SlateUIDB = { collectButtons = false }
 event("ADDON_LOADED", "SlateUI")
 assert(SlateUIDB.theme == 1 and not SlateUIDB.layout and SlateUIDB.minimapSize == 200)
-assert(not ChatFrame1.point, "layout must be opt-in")
+assert(not MainActionBar.point, "layout must be opt-in")
 SlashCmdList.SLATEUI("")
 assert(Settings.opened == "SlateUI" and Settings.category.name == "SlateUI")
 assert(setting("LAYOUT").control == "checkbox" and setting("THEME").control == "dropdown")
@@ -167,13 +171,15 @@ assert(TestPanel.textureCount == 5, "loading another addon must not duplicate wi
 
 combat = true
 setting("LAYOUT"):SetValue(true)
-assert(SlateUIDB.layout and not ChatFrame1.point and savedChats == 0)
+assert(SlateUIDB.layout and not MainActionBar.point and layouts == 0)
 setting("MINIMAP_SIZE"):SetValue(300)
 assert(SlateUIDB.minimapSize == 300 and not Minimap.point)
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(ChatFrame1.point[1] == "BOTTOMLEFT" and ChatFrame1.width == 786)
-assert(ChatFrame2.point[1] == "BOTTOMRIGHT" and not ChatFrame2.isDocked and ChatFrame2.shown)
+for _, chat in ipairs({ ChatFrame1, ChatFrame2 }) do
+    assert(not chat.point and not chat.width and not chat.textureCount, "chat belongs to the user's chat addon")
+end
+assert(ChatFrame2.isDocked)
 assert(Minimap.point[1] == "BOTTOM" and Minimap.point[2] == UIParent and Minimap.point[5] == 4)
 assert(Minimap.width == 300 and Minimap.height == 300 and MinimapCluster.clamped)
 assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and GetMinimapShape() == "SQUARE")
@@ -183,13 +189,13 @@ assert(MainActionBar.point[1] == "BOTTOMRIGHT" and MainActionBar.point[2] == Min
 assert(MultiBarBottomLeft.point[2] == MainActionBar and MultiBarLeft.point[2] == MultiBarBottomLeft)
 assert(MultiBarBottomRight.point[2] == Minimap and MultiBarRight.point[2] == MultiBarBottomRight)
 assert(MultiBar5.point[2] == MultiBarRight and MultiBarRight.settings[1] == 3)
-assert(savedChats == 2)
+assert(layouts == 1)
 
 setting("MINIMAP_SIZE"):SetValue(240)
-assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and savedChats == 4,
+assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 2,
     "size changes must immediately resize and reposition the active layout")
 event("PLAYER_ENTERING_WORLD")
-assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and savedChats == 6)
+assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 3)
 Minimap.mask = "round"
 MinimapCluster.hooks.UpdateMinimapConfig()
 assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground")
@@ -199,27 +205,25 @@ MinimapCluster.hooks.UpdateMinimapConfig()
 assert(Minimap.mask == "round", "minimap updates must wait for combat to end")
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and savedChats == 8)
+assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and layouts == 4)
 UIParent.width = 1024
 event("DISPLAY_SIZE_CHANGED")
-assert(math.abs(ChatFrame1.width - (UIParent.width - Minimap.width - 48) / 2) < 0.001
-    and ChatFrame1.width < 786, "chat width should adapt to a narrower screen")
 assert(MainActionBar.scale < 1, "bars should scale to fit beside the map")
-assert(savedChats == 10, "resizing should save the updated chat positions")
+assert(layouts == 5, "resizing should reapply the layout")
 
 UIParent.width = 500
 UIParent.height = 240
 setting("MINIMAP_SIZE"):SetValue(360)
 assert(Minimap.width == 192 and Minimap.height == 192 and SlateUIDB.minimapSize == 360,
     "the map should fit a small screen without overwriting the selected size")
-assert(savedChats == 12)
+assert(layouts == 6)
 
 combat = true
 SlashCmdList.SLATEUI("layout")
 setting("LAYOUT"):SetValue(false)
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(not SlateUIDB.layout and savedChats == 12, "stopping must cancel a queued layout")
+assert(not SlateUIDB.layout and layouts == 6, "stopping must cancel a queued layout")
 event("PLAYER_ENTERING_WORLD")
-assert(savedChats == 12, "stopped layouts must not reapply on login")
+assert(layouts == 6, "stopped layouts must not reapply on login")
 print("SlateUI mocked behavior checks passed")

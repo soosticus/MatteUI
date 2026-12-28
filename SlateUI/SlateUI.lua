@@ -10,7 +10,6 @@ local themes = {
 local surfaces = {}
 local skinnedWindows = {}
 local skinnedButtons = {}
-local skinnedChats = {}
 local settingsCategory
 local layoutSetting
 local pendingLayout = false
@@ -116,13 +115,6 @@ local function skinFrames()
     for _, name in ipairs(windowNames) do skinWindow(_G[name]) end
     skinRegisteredWindows()
     for i = 1, 13 do skinWindow(_G["ContainerFrame" .. i]) end
-    for i = 1, 2 do
-        local chat = _G["ChatFrame" .. i]
-        if chat and not skinnedChats[chat] then
-            skinnedChats[chat] = true
-            surface(chat, 0.88)
-        end
-    end
     for _, prefix in ipairs(buttonPrefixes) do
         for i = 1, 12 do
             local button = _G[prefix .. i]
@@ -253,21 +245,6 @@ local function applyLayout()
             end
         end
     end
-
-    local chats = { ChatFrame1, ChatFrame2 }
-    for i, chat in ipairs(chats) do
-        if chat then
-            if FCF_UnDockFrame and chat.isDocked then FCF_UnDockFrame(chat) end
-            chat:SetSize(width, 120)
-            if i == 1 then
-                moveFrame(chat, "BOTTOMLEFT", UIParent, "BOTTOMLEFT", 16, 140)
-            else
-                moveFrame(chat, "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -16, 140)
-            end
-            chat:Show()
-            if FCF_SavePositionAndDimensions then FCF_SavePositionAndDimensions(chat) end
-        end
-    end
     paint()
 end
 
@@ -292,7 +269,7 @@ local function createSettings()
             end
         end)
     Settings.CreateCheckbox(category, layoutSetting,
-        "Move the minimap, first two chat windows and six action bars. Disabling does not restore prior positions.")
+        "Move the minimap and six action bars. Disabling does not restore prior positions.")
 
     local sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_MINIMAP_SIZE", Settings.VarType.Number,
         "Minimap size", 200, function() return SlateUIDB.minimapSize end, function(value)
