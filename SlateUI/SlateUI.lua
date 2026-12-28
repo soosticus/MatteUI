@@ -11,7 +11,8 @@ local surfaces = {}
 local skinnedWindows = {}
 local skinnedButtons = {}
 local skinnedChats = {}
-local options
+local settingsCategory
+local layoutSetting
 local pendingLayout = false
 local minimapHooked = false
 local windowHooked = false
@@ -30,7 +31,7 @@ end
 
 local function paint()
     for _, surface in ipairs(surfaces) do
-        local bg, border = SlateUIDB.background, SlateUIDB.border
+        local bg, border = SlateUIDB.background, SlateUIDB[surface.borderColor or "border"]
         if surface.background then
             surface.background:SetColorTexture(bg[1], bg[2], bg[3], surface.opacity)
         end
@@ -38,18 +39,9 @@ local function paint()
             edge:SetColorTexture(border[1], border[2], border[3], 1)
         end
     end
-    if options then
-        local accent = SlateUIDB.accent
-        options.title:SetTextColor(accent[1], accent[2], accent[3])
-        options.themeLabel:SetText("Theme: " .. themes[SlateUIDB.theme].name)
-        for key, swatch in pairs(options.swatches) do
-            local color = SlateUIDB[key]
-            swatch.texture:SetColorTexture(color[1], color[2], color[3], 1)
-        end
-    end
 end
 
-local function flatBorder(parent)
+local function flatBorder(parent, colorKey)
     local edges = {}
     for i = 1, 4 do
         edges[i] = parent:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -66,7 +58,7 @@ local function flatBorder(parent)
     edges[4]:SetPoint("TOPRIGHT")
     edges[4]:SetPoint("BOTTOMRIGHT")
     edges[4]:SetWidth(1)
-    surfaces[#surfaces + 1] = { edges = edges }
+    surfaces[#surfaces + 1] = { edges = edges, borderColor = colorKey }
 end
 
 local function surface(parent, opacity)
@@ -184,8 +176,10 @@ end
 
 local function applyLayout()
     if InCombatLockdown() then
+        if not pendingLayout then
+            print("|cff80c9a0SlateUI:|r Layout will apply after combat.")
+        end
         pendingLayout = true
-        print("|cff80c9a0SlateUI:|r Layout will apply after combat.")
         return
     end
     pendingLayout = false
@@ -194,7 +188,8 @@ local function applyLayout()
         return
     end
     local screenWidth = UIParent:GetWidth()
-    local mapSize = math.min(200, math.max(120, (screenWidth - 48) / 5))
+    local mapSize = math.min(SlateUIDB.minimapSize, math.max(1, (screenWidth - 48) / 2),
+        math.max(1, UIParent:GetHeight() - 48))
     local width = math.max(1, (screenWidth - mapSize - 48) / 2)
 
     MinimapCluster:ClearAllPoints()
@@ -215,7 +210,7 @@ local function applyLayout()
     end
     if not minimapHooked then
         minimapHooked = true
-        flatBorder(Minimap)
+        flatBorder(Minimap, "accent")
         if hooksecurefunc and MinimapCluster.UpdateMinimapConfig then
             hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", squareMinimap)
         end
@@ -273,101 +268,75 @@ local function applyLayout()
     paint()
 end
 
-local function makeButton(parent, text, width, x, y, onClick)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(width, 24)
-    button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    button:SetText(text)
-    button:SetScript("OnClick", onClick)
-    return button
+local function colorHex(color)
+    return string.format("ff%02x%02x%02x",
+        math.floor(color[1] * 255 + 0.5), math.floor(color[2] * 255 + 0.5),
+        math.floor(color[3] * 255 + 0.5))
 end
 
-local function chooseColor(key)
-    local original = copyColor(SlateUIDB[key])
-    local function update()
-        local r, g, b = ColorPickerFrame:GetColorRGB()
-        SlateUIDB[key] = { r, g, b }
-        paint()
-    end
-    local function cancel()
-        SlateUIDB[key] = original
-        paint()
-    end
-    if ColorPickerFrame.SetupColorPickerAndShow then
-        ColorPickerFrame:SetupColorPickerAndShow({
-            r = original[1], g = original[2], b = original[3],
-            swatchFunc = update, cancelFunc = cancel,
-        })
-    else
-        ColorPickerFrame.func = update
-        ColorPickerFrame.cancelFunc = cancel
-        ColorPickerFrame.hasOpacity = false
-        ColorPickerFrame:SetColorRGB(original[1], original[2], original[3])
-        ColorPickerFrame:Show()
-    end
-end
+local function createSettings()
+    local category = Settings.RegisterVerticalLayoutCategory("SlateUI")
+    local colorSettings = {}
+    layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.Boolean,
+        "Standard layout", false, function() return not not SlateUIDB.layout end, function(value)
+            SlateUIDB.layout = value
+            if value then
+                applyLayout()
+            else
+                pendingLayout = false
+                print("|cff80c9a0SlateUI:|r Layout will no longer be reapplied. Existing positions are unchanged.")
+            end
+        end)
+    Settings.CreateCheckbox(category, layoutSetting,
+        "Move the minimap, first two chat windows and six action bars. Disabling does not restore prior positions.")
 
-local function createOptions()
-    local frame = CreateFrame("Frame", "SlateUIOptions", UIParent, "BackdropTemplate")
-    frame:SetSize(340, 280)
-    frame:SetPoint("CENTER")
-    frame:SetFrameStrata("DIALOG")
-    frame:EnableMouse(true)
-    frame:SetMovable(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-    surface(frame, 1)
-
-    frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    frame.title:SetPoint("TOPLEFT", 16, -16)
-    frame.title:SetText("SlateUI")
-    frame.themeLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    frame.themeLabel:SetPoint("TOPLEFT", 16, -47)
-
-    makeButton(frame, "Next theme", 110, 210, -40, function()
-        setTheme(SlateUIDB.theme % #themes + 1)
-        paint()
+    local sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_MINIMAP_SIZE", Settings.VarType.Number,
+        "Minimap size", 200, function() return SlateUIDB.minimapSize end, function(value)
+            SlateUIDB.minimapSize = value
+            if SlateUIDB.layout then applyLayout() end
+        end)
+    local sliderOptions = Settings.CreateSliderOptions(120, 360, 10)
+    sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+        return string.format("%d", math.floor(value + 0.5))
     end)
+    Settings.CreateSlider(category, sizeSetting, sliderOptions,
+        "Size in UI units. The layout must be enabled; changes made in combat apply afterwards.")
 
-    frame.swatches = {}
-    local labels = { { "background", "Background" }, { "border", "Border" }, { "accent", "Accent" } }
-    for i, entry in ipairs(labels) do
+    local themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.Number,
+        "Theme", 1, function() return SlateUIDB.theme end, function(value)
+            setTheme(value)
+            paint()
+            for _, setting in ipairs(colorSettings) do setting:NotifyUpdate() end
+        end)
+    Settings.CreateDropdown(category, themeSetting, function()
+        local choices = Settings.CreateControlTextContainer()
+        for i, theme in ipairs(themes) do choices:Add(i, theme.name) end
+        return choices:GetData()
+    end, "Selecting a theme replaces the custom colors.")
+
+    for _, entry in ipairs({ { "background", "Background color" }, { "border", "Border color" }, { "accent", "Accent color" } }) do
         local key, label = entry[1], entry[2]
-        local button = makeButton(frame, label, 105, 16 + (i - 1) * 105, -83, function() chooseColor(key) end)
-        local swatch = button:CreateTexture(nil, "OVERLAY")
-        swatch:SetSize(12, 12)
-        swatch:SetPoint("BOTTOM", button, "BOTTOM", 0, -16)
-        frame.swatches[key] = { texture = swatch }
+        local setting = Settings.RegisterProxySetting(category, "SLATEUI_" .. key:upper(), Settings.VarType.String,
+            label, colorHex(themes[1][key]), function() return colorHex(SlateUIDB[key]) end, function(value)
+                local r, g, b = CreateColorFromHexString(value):GetRGB()
+                SlateUIDB[key] = { r, g, b }
+                paint()
+            end)
+        colorSettings[#colorSettings + 1] = setting
+        Settings.CreateColorSwatch(category, setting)
     end
 
-    makeButton(frame, "Apply standard layout", 170, 16, -145, function()
-        SlateUIDB.layout = true
-        applyLayout()
-    end)
-    makeButton(frame, "Stop reapplying", 120, 196, -145, function()
-        SlateUIDB.layout = false
-        pendingLayout = false
-        print("|cff80c9a0SlateUI:|r Layout will no longer be reapplied. Existing positions are unchanged.")
-    end)
-    makeButton(frame, "Close", 80, 240, -240, function() frame:Hide() end)
-    local help = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    help:SetPoint("TOPLEFT", 16, -178)
-    help:SetWidth(308)
-    help:SetJustifyH("LEFT")
-    help:SetText("Layout moves the minimap, first two chat windows, and Blizzard action bars. Stop reapplying leaves current positions unchanged until reload.")
-    frame:Hide()
-    return frame
+    Settings.RegisterAddOnCategory(category)
+    return category
 end
 
 SLASH_SLATEUI1 = "/slate"
 SlashCmdList.SLATEUI = function(message)
     message = message:lower():match("^%s*(.-)%s*$")
     if message == "layout" then
-        SlateUIDB.layout = true
-        applyLayout()
+        if SlateUIDB.layout then applyLayout() else layoutSetting:SetValue(true) end
     elseif message == "" then
-        if options:IsShown() then options:Hide() else options:Show() end
+        Settings.OpenToCategory(settingsCategory:GetID())
     else
         print("|cff80c9a0SlateUI:|r Use /slate for settings or /slate layout to arrange frames.")
     end
@@ -385,18 +354,23 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
             or type(SlateUIDB.border) ~= "table" or type(SlateUIDB.accent) ~= "table" then
             setTheme(1)
         end
+        if type(SlateUIDB.minimapSize) ~= "number" or SlateUIDB.minimapSize ~= SlateUIDB.minimapSize then
+            SlateUIDB.minimapSize = 200
+        else
+            SlateUIDB.minimapSize = math.max(120, math.min(360, SlateUIDB.minimapSize))
+        end
         makePanel()
-        options = createOptions()
+        settingsCategory = createSettings()
         skinFrames()
-    elseif SlateUIDB and options and event == "ADDON_LOADED" then
+    elseif SlateUIDB and settingsCategory and event == "ADDON_LOADED" then
         if not InCombatLockdown() then skinFrames() end
-    elseif SlateUIDB and options and event == "PLAYER_ENTERING_WORLD" then
+    elseif SlateUIDB and settingsCategory and event == "PLAYER_ENTERING_WORLD" then
         if not InCombatLockdown() then skinFrames() end
         if SlateUIDB.layout then applyLayout() end
-    elseif SlateUIDB and options and (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") then
+    elseif SlateUIDB and settingsCategory and (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") then
         if SlateUIDB.layout then applyLayout() end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if options then skinFrames() end
+        if settingsCategory then skinFrames() end
         if pendingLayout then applyLayout() end
     end
 end)
