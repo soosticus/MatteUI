@@ -5,4 +5,5 @@
 ## SavedVariables: SlateUIDB
 
 MinimapButtons.lua
+Gossip.lua
 SlateUI.lua

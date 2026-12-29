@@ -140,6 +140,7 @@ end
 local chunk = assert(loadfile("SlateUI/SlateUI.lua"))
 local addon = {}
 assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
+assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
 chunk("SlateUI", addon)
 local eventFrame
 for _, object in ipairs(objects) do
