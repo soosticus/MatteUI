@@ -15,6 +15,7 @@ local layoutSetting
 local pendingLayout = false
 local minimapHooked = false
 local windowHooked = false
+local barsHooked = false
 
 local function copyColor(color)
     return { color[1], color[2], color[3] }
@@ -169,6 +170,71 @@ local function configureBar(bar)
     end
 end
 
+-- Edit Mode overrides these methods; the base versions move a frame without re-entering its layout code.
+local function anchorBar(bar, point, relative, relativePoint, x, y)
+    (bar.ClearAllPointsBase or bar.ClearAllPoints)(bar)
+    ;(bar.SetPointBase or bar.SetPoint)(bar, point, relative, relativePoint, x, y)
+end
+
+local function stackBars(bars, side, scale)
+    local anchorPoint = side == "LEFT" and "BOTTOMRIGHT" or "BOTTOMLEFT"
+    local mapPoint = side == "LEFT" and "BOTTOMLEFT" or "BOTTOMRIGHT"
+    local rowPoint = side == "LEFT" and "TOPRIGHT" or "TOPLEFT"
+    local previous
+    for _, bar in ipairs(bars) do
+        (bar.SetScaleBase or bar.SetScale)(bar, scale)
+        if previous then
+            anchorBar(bar, anchorPoint, previous, rowPoint, 0, 4)
+        else
+            anchorBar(bar, anchorPoint, Minimap, mapPoint, side == "LEFT" and -8 or 8, 0)
+        end
+        previous = bar
+    end
+end
+
+local function existing(...)
+    local bars = {}
+    for i = 1, select("#", ...) do
+        local bar = select(i, ...)
+        if bar then bars[#bars + 1] = bar end
+    end
+    return bars
+end
+
+local function arrangeBars()
+    local left = existing(MainActionBar, MultiBarBottomLeft)
+    local right = existing(MultiBarBottomRight, MultiBarRight, MultiBarLeft, MultiBar5)
+    local barWidth = 454
+    for _, bars in ipairs({ left, right }) do
+        for _, bar in ipairs(bars) do barWidth = math.max(barWidth, bar:GetWidth()) end
+    end
+
+    -- The stance/aura bar takes the lower slot only for characters that have one.
+    local first, second = PetActionBar, StanceBar
+    if GetNumShapeshiftForms() > 0 then first, second = StanceBar, PetActionBar end
+    for _, bar in ipairs(existing(first, second)) do
+        -- Otherwise Blizzard's bottom frame container takes the bar back whenever it is shown.
+        if bar.BreakFromFrameManager and not bar.ignoreFramePositionManager then
+            bar:BreakFromFrameManager()
+        end
+        left[#left + 1] = bar
+    end
+
+    local mapSpace = Minimap:GetWidth() + 48
+    local scale = math.min(1, math.max(1, (UIParent:GetWidth() - mapSpace) / 2) / barWidth)
+    stackBars(left, "LEFT", scale)
+    stackBars(right, "RIGHT", scale)
+end
+
+local function restackBars()
+    if not SlateUIDB.layout or not Minimap or not MainActionBar then return end
+    if InCombatLockdown() then
+        pendingLayout = true
+        return
+    end
+    arrangeBars()
+end
+
 local function applyLayout()
     if InCombatLockdown() then
         if not pendingLayout then
@@ -185,7 +251,6 @@ local function applyLayout()
     local screenWidth = UIParent:GetWidth()
     local mapSize = math.min(SlateUIDB.minimapSize, math.max(1, (screenWidth - 48) / 2),
         math.max(1, UIParent:GetHeight() - 48))
-    local width = math.max(1, (screenWidth - mapSize - 48) / 2)
 
     MinimapCluster:ClearAllPoints()
     MinimapCluster:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 0)
@@ -213,36 +278,15 @@ local function applyLayout()
     _G.GetMinimapShape = function() return "SQUARE" end
     squareMinimap()
 
-    local leftBars = { MainActionBar, MultiBarBottomLeft, MultiBarLeft }
-    local rightBars = { MultiBarBottomRight, MultiBarRight, MultiBar5 }
-    local barWidth = 454
-    for _, bars in ipairs({ leftBars, rightBars }) do
-        for i = 1, 3 do
-            local bar = bars[i]
-            if bar then
-                configureBar(bar)
-                barWidth = math.max(barWidth, bar:GetWidth())
-            end
-        end
+    for _, bar in ipairs(existing(MainActionBar, MultiBarBottomLeft, MultiBarBottomRight,
+        MultiBarRight, MultiBarLeft, MultiBar5)) do
+        configureBar(bar)
     end
-    local scale = math.min(1, width / barWidth)
-    for _, bars in ipairs({ leftBars, rightBars }) do
-        local side = bars == leftBars and "LEFT" or "RIGHT"
-        local anchorPoint = side == "LEFT" and "BOTTOMRIGHT" or "BOTTOMLEFT"
-        local mapPoint = side == "LEFT" and "BOTTOMLEFT" or "BOTTOMRIGHT"
-        local rowPoint = side == "LEFT" and "TOPRIGHT" or "TOPLEFT"
-        local previous
-        for i = 1, 3 do
-            local bar = bars[i]
-            if bar then
-                bar:SetScale(scale)
-                if previous then
-                    moveFrame(bar, anchorPoint, previous, rowPoint, 0, 4)
-                else
-                    moveFrame(bar, anchorPoint, Minimap, mapPoint, side == "LEFT" and -8 or 8, 0)
-                end
-                previous = bar
-            end
+    arrangeBars()
+    if not barsHooked and hooksecurefunc and EditModeManagerFrame then
+        barsHooked = true
+        for _, method in ipairs({ "UpdateBottomActionBarPositions", "UpdateRightActionBarPositions" }) do
+            if EditModeManagerFrame[method] then hooksecurefunc(EditModeManagerFrame, method, restackBars) end
         end
     end
     paint()
@@ -269,7 +313,7 @@ local function createSettings()
             end
         end)
     Settings.CreateCheckbox(category, layoutSetting,
-        "Move the minimap and six action bars. Disabling does not restore prior positions.")
+        "Move the minimap and the action, stance and pet bars. Disabling does not restore prior positions.")
 
     local sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_MINIMAP_SIZE", Settings.VarType.Number,
         "Minimap size", 200, function() return SlateUIDB.minimapSize end, function(value)
@@ -328,6 +372,7 @@ eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 eventFrame:RegisterEvent("UI_SCALE_CHANGED")
 eventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
+eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
 eventFrame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addonName then
         SlateUIDB = type(SlateUIDB) == "table" and SlateUIDB or {}
@@ -351,6 +396,8 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         if SlateUIDB.layout then applyLayout() end
     elseif SlateUIDB and settingsCategory and (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") then
         if SlateUIDB.layout then applyLayout() end
+    elseif SlateUIDB and settingsCategory and event == "UPDATE_SHAPESHIFT_FORMS" then
+        restackBars()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if settingsCategory then skinFrames() end
         if pendingLayout then applyLayout() end

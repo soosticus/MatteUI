@@ -70,6 +70,16 @@ MultiBar5 = CreateFrame("Frame")
 for _, bar in ipairs({ MainActionBar, MultiBarBottomLeft, MultiBarBottomRight, MultiBarLeft, MultiBarRight, MultiBar5 }) do
     bar.width = 454
 end
+PetActionBar = CreateFrame("Frame")
+StanceBar = CreateFrame("Frame")
+for _, bar in ipairs({ PetActionBar, StanceBar }) do
+    function bar:BreakFromFrameManager() self.ignoreFramePositionManager = true end
+end
+EditModeManagerFrame = CreateFrame("Frame")
+EditModeManagerFrame.UpdateBottomActionBarPositions = function() end
+EditModeManagerFrame.UpdateRightActionBarPositions = function() end
+local forms = 0
+function GetNumShapeshiftForms() return forms end
 ActionButton1 = CreateFrame("Frame")
 SlashCmdList = {}
 UIPanelWindows = { TestPanel = {} }
@@ -186,16 +196,34 @@ assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and GetMinima
 setting("ACCENT"):SetValue("ff334d66")
 assert(math.abs(Minimap.textures[1].color[1] - 0.2) < 0.001, "accent color must update the minimap border")
 assert(MainActionBar.point[1] == "BOTTOMRIGHT" and MainActionBar.point[2] == Minimap)
-assert(MultiBarBottomLeft.point[2] == MainActionBar and MultiBarLeft.point[2] == MultiBarBottomLeft)
+assert(MultiBarBottomLeft.point[2] == MainActionBar)
 assert(MultiBarBottomRight.point[2] == Minimap and MultiBarRight.point[2] == MultiBarBottomRight)
-assert(MultiBar5.point[2] == MultiBarRight and MultiBarRight.settings[1] == 3)
-assert(layouts == 1)
+assert(MultiBarLeft.point[2] == MultiBarRight and MultiBar5.point[2] == MultiBarLeft, "bar 5 belongs on the right")
+assert(MultiBarRight.settings[1] == 3 and MultiBarLeft.settings[1] == 3)
+assert(PetActionBar.point[2] == MultiBarBottomLeft and StanceBar.point[2] == PetActionBar)
+assert(PetActionBar.ignoreFramePositionManager and StanceBar.ignoreFramePositionManager)
+forms = 3
+event("UPDATE_SHAPESHIFT_FORMS")
+assert(StanceBar.point[2] == MultiBarBottomLeft and PetActionBar.point[2] == StanceBar,
+    "characters with forms get the stance bar in the lower slot")
+StanceBar.point, PetActionBar.ignoreFramePositionManager = nil, nil
+EditModeManagerFrame.hooks.UpdateBottomActionBarPositions()
+assert(StanceBar.point[2] == MultiBarBottomLeft and PetActionBar.ignoreFramePositionManager,
+    "Blizzard restacking the bars must not undo the layout")
+combat = true
+StanceBar.point = nil
+EditModeManagerFrame.hooks.UpdateBottomActionBarPositions()
+assert(not StanceBar.point, "bars must not move in combat")
+combat = false
+event("PLAYER_REGEN_ENABLED")
+assert(StanceBar.point[2] == MultiBarBottomLeft)
+assert(layouts == 2)
 
 setting("MINIMAP_SIZE"):SetValue(240)
-assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 2,
+assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 3,
     "size changes must immediately resize and reposition the active layout")
 event("PLAYER_ENTERING_WORLD")
-assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 3)
+assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 4)
 Minimap.mask = "round"
 MinimapCluster.hooks.UpdateMinimapConfig()
 assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground")
@@ -205,25 +233,25 @@ MinimapCluster.hooks.UpdateMinimapConfig()
 assert(Minimap.mask == "round", "minimap updates must wait for combat to end")
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and layouts == 4)
+assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and layouts == 5)
 UIParent.width = 1024
 event("DISPLAY_SIZE_CHANGED")
 assert(MainActionBar.scale < 1, "bars should scale to fit beside the map")
-assert(layouts == 5, "resizing should reapply the layout")
+assert(layouts == 6, "resizing should reapply the layout")
 
 UIParent.width = 500
 UIParent.height = 240
 setting("MINIMAP_SIZE"):SetValue(360)
 assert(Minimap.width == 192 and Minimap.height == 192 and SlateUIDB.minimapSize == 360,
     "the map should fit a small screen without overwriting the selected size")
-assert(layouts == 6)
+assert(layouts == 7)
 
 combat = true
 SlashCmdList.SLATEUI("layout")
 setting("LAYOUT"):SetValue(false)
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(not SlateUIDB.layout and layouts == 6, "stopping must cancel a queued layout")
+assert(not SlateUIDB.layout and layouts == 7, "stopping must cancel a queued layout")
 event("PLAYER_ENTERING_WORLD")
-assert(layouts == 6, "stopped layouts must not reapply on login")
+assert(layouts == 7, "stopped layouts must not reapply on login")
 print("SlateUI mocked behavior checks passed")
