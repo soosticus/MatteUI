@@ -56,6 +56,13 @@ available, active = 0, 1
 assert(not talk(banker), "active quests are not skipped")
 active = 0
 assert(not talk({ gossipOptionID = 12, status = 2 }), "locked options are not selected")
+for _, binder in ipairs({
+    { gossipOptionID = 13, status = 0, icon = 132052, name = "Faites de cette auberge votre foyer." },
+    { gossipOptionID = 14, status = 0, overrideIconID = 132052, name = "Stay" },
+    { gossipOptionID = 15, status = 0, icon = 132053, name = "Make this inn your home." },
+}) do
+    assert(not talk(binder), "the hearthstone is never set automatically")
+end
 banker.selectOptionWhenOnlyOption = true
 assert(not talk(banker), "Blizzard already selects this one")
 forced = true
