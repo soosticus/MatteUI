@@ -6,15 +6,20 @@ addon.ButtonDrawer = drawer
 local records = {}
 local byButton = {}
 local freeSlots = {}
-local fadeHooked = {}
-local panel, toggle, pageLabel, previousButton, nextButton, ticker
+local fadeHooked, clickHooked = {}, {}
+local panel, toggle, pageLabel, previousButton, nextButton, arrangeButton, ticker
+local bar, barEdges
 local page = 1
 local deferred = false
+local arranging, dragging = false, nil
+-- Usage counts as of the last time the mouse was elsewhere, so icons don't move under the cursor.
+local ranked = {}
 local perPage = 18
 local columns = 6
 local unpackValues = unpack or table.unpack
 local iconSize = 26
 local defaultDelay, minDelay, maxDelay = 2, 0.5, 10
+local barHeight, barPitch = 26, 24
 
 local function savePoints(button)
     local points = {}
@@ -119,9 +124,7 @@ local function collect(button)
     local slot = table.remove(freeSlots)
     if not slot then
         slot = CreateFrame("Frame", nil, panel)
-        slot:SetSize(32, 32)
         slot:SetClipsChildren(true)
-        slot:SetFrameLevel(panel:GetFrameLevel() + 1)
     end
     local record = {
         button = button,
@@ -150,10 +153,17 @@ local function collect(button)
         end
         styleLauncher(record)
     end
+    if not clickHooked[button] and button.HookScript then
+        clickHooked[button] = true
+        -- OnMouseUp sees every mouse button, including ones the addon never registered for OnClick.
+        button:HookScript("OnMouseUp", function()
+            if byButton[button] and SlateUIDB.collectButtons and button:IsMouseOver() then
+                local name = byButton[button].name
+                SlateUIDB.iconUsage[name] = (SlateUIDB.iconUsage[name] or 0) + 1
+            end
+        end)
+    end
     button:SetParent(slot)
-    button:SetScale(28 / math.max(1, button:GetWidth(), button:GetHeight()))
-    button:SetFrameStrata(panel:GetFrameStrata())
-    button:SetFrameLevel(panel:GetFrameLevel() + 2)
     button:ClearAllPoints()
     button:SetPoint("CENTER", slot, "CENTER", 0, 0)
 end
@@ -176,33 +186,175 @@ local function keepVisible(record)
     button:SetAlpha(1)
 end
 
-local function redraw()
-    table.sort(records, function(a, b) return a.name:lower() < b.name:lower() end)
+local function displayName(name)
+    return (name:gsub("^LibDBIcon10_", ""))
+end
+
+local function favoriteIndex(name)
+    for index, favorite in ipairs(SlateUIDB.favorites) do
+        if favorite == name then return index end
+    end
+end
+
+local function comesBefore(a, b)
+    local favoriteA, favoriteB = favoriteIndex(a.name), favoriteIndex(b.name)
+    if favoriteA or favoriteB then
+        if favoriteA and favoriteB then return favoriteA < favoriteB end
+        return favoriteA ~= nil
+    end
+    local usesA, usesB = ranked[a.name] or 0, ranked[b.name] or 0
+    if usesA ~= usesB then return usesA > usesB end
+    local nameA, nameB = displayName(a.name):lower(), displayName(b.name):lower()
+    if nameA ~= nameB then return nameA < nameB end
+    return a.name < b.name
+end
+
+local function placeSlot(record, container, size, point, x, y)
+    local slot, button = record.slot, record.button
+    if record.container ~= container then
+        record.container = container
+        local level = container:GetFrameLevel() + 1
+        slot:SetParent(container)
+        slot:SetSize(size, size)
+        slot:SetFrameStrata(container:GetFrameStrata())
+        slot:SetFrameLevel(level)
+        local target = container == bar and 26 or 28
+        button:SetScale(target / math.max(1, button:GetWidth(), button:GetHeight()))
+        button:SetFrameStrata(container:GetFrameStrata())
+        button:SetFrameLevel(level + 1)
+        if slot.overlay then
+            slot.overlay:SetFrameStrata(container:GetFrameStrata())
+            slot.overlay:SetFrameLevel(level + 10)
+        end
+    end
+    local oldPoint, relative, relativePoint, oldX, oldY = slot:GetPoint(1)
+    if oldPoint ~= point or relative ~= container or relativePoint ~= point or oldX ~= x or oldY ~= y then
+        slot:ClearAllPoints()
+        slot:SetPoint(point, container, point, x, y)
+    end
+    if not slot:IsShown() then slot:Show() end
+end
+
+local redraw
+
+local function toggleFavorite(name)
+    local index = favoriteIndex(name)
+    if index then
+        table.remove(SlateUIDB.favorites, index)
+    else
+        table.insert(SlateUIDB.favorites, name)
+    end
+    redraw()
+end
+
+local function moveFavorite(name, target)
+    if name == target then return end
+    local from, to = favoriteIndex(name), favoriteIndex(target)
+    if not from and not to then return end
+    if from then table.remove(SlateUIDB.favorites, from) end
+    -- Dropping onto a non-favorite sends the favorite to the end of the list.
+    table.insert(SlateUIDB.favorites, to or #SlateUIDB.favorites + 1, name)
+    redraw()
+end
+
+local function makeOverlay(slot)
+    local overlay = CreateFrame("Button", nil, slot)
+    overlay:SetAllPoints(slot)
+    overlay:SetFrameStrata(slot:GetFrameStrata())
+    overlay:SetFrameLevel(slot:GetFrameLevel() + 10)
+    overlay.edges = addon.Border(overlay, "accent")
+    overlay:RegisterForDrag("LeftButton")
+    overlay:SetScript("OnClick", function() toggleFavorite(slot.record.name) end)
+    overlay:SetScript("OnDragStart", function() dragging = slot.record.name end)
+    overlay:SetScript("OnDragStop", function()
+        local name = dragging
+        dragging = nil
+        if not name then return end
+        for _, record in ipairs(records) do
+            if record.slot:IsShown() and record.slot:IsMouseOver() then
+                moveFavorite(name, record.name)
+                return
+            end
+        end
+    end)
+    overlay:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText(displayName(slot.record.name))
+        GameTooltip:AddLine(favoriteIndex(slot.record.name) and "Click to unfavorite" or "Click to favorite", 1, 1, 1)
+        GameTooltip:AddLine("Drag to reorder favorites", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    overlay:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    slot.overlay = overlay
+    return overlay
+end
+
+local function updateOverlay(record)
+    local slot = record.slot
+    slot.record = record
+    local overlay = slot.overlay
+    if not arranging then
+        if overlay then overlay:Hide() end
+        return
+    end
+    overlay = overlay or makeOverlay(slot)
+    local favorite = favoriteIndex(record.name) ~= nil
+    for _, edge in ipairs(overlay.edges) do edge:SetShown(favorite) end
+    overlay:Show()
+    addon.Paint()
+end
+
+local function barCapacity()
+    local width = Minimap:GetWidth() * Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    -- The last position belongs to the drawer button.
+    return math.max(0, math.floor((width - 2) / barPitch) - 1)
+end
+
+function redraw()
+    if not panel then return end
+    if not (bar:IsMouseOver() or (panel:IsShown() and panel:IsMouseOver())) then
+        ranked = {}
+        for name, uses in pairs(SlateUIDB.iconUsage) do ranked[name] = uses end
+    end
+    table.sort(records, comesBefore)
     local visible = {}
     for _, record in ipairs(records) do
         if record.button:IsShown() then
             visible[#visible + 1] = record
         end
     end
-    local pageCount = math.max(1, math.ceil(#visible / perPage))
+    local onBar = math.min(barCapacity(), #visible)
+    local overflow = #visible - onBar
+    local pageCount = math.max(1, math.ceil(overflow / perPage))
     page = math.max(1, math.min(page, pageCount))
     local displayed = {}
-    for index = (page - 1) * perPage + 1, math.min(page * perPage, #visible) do
+    for index = 1, onBar do
         local record = visible[index]
         displayed[record] = true
-        local offset = index - (page - 1) * perPage - 1
-        local x, y = 8 + (offset % columns) * 34, -8 - math.floor(offset / columns) * 34
-        local point, relative, relativePoint, oldX, oldY = record.slot:GetPoint(1)
-        if point ~= "TOPLEFT" or relative ~= panel or relativePoint ~= "TOPLEFT" or oldX ~= x or oldY ~= y then
-            record.slot:ClearAllPoints()
-            record.slot:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
-        end
-        if not record.slot:IsShown() then record.slot:Show() end
+        placeSlot(record, bar, barPitch, "LEFT", 1 + (index - 1) * barPitch, 0)
+    end
+    local first = onBar + (page - 1) * perPage
+    for index = first + 1, math.min(first + perPage, #visible) do
+        local record = visible[index]
+        displayed[record] = true
+        local offset = index - first - 1
+        placeSlot(record, panel, 32, "TOPLEFT",
+            8 + (offset % columns) * 34, -8 - math.floor(offset / columns) * 34)
     end
     for _, record in ipairs(records) do
-        if not displayed[record] and record.slot:IsShown() then record.slot:Hide() end
+        if displayed[record] then
+            updateOverlay(record)
+        elseif record.slot:IsShown() then
+            record.slot:Hide()
+        end
     end
-    pageLabel:SetText(#visible == 0 and "No addon buttons" or ("Page " .. page .. " of " .. pageCount))
+    if #visible == 0 then
+        pageLabel:SetText("No addon buttons")
+    elseif overflow == 0 then
+        pageLabel:SetText("All on the bar")
+    else
+        pageLabel:SetText("Page " .. page .. " of " .. pageCount)
+    end
     if previousButton:IsShown() ~= (pageCount > 1) then
         previousButton:SetShown(pageCount > 1)
         nextButton:SetShown(pageCount > 1)
@@ -248,20 +400,55 @@ local function makePageButton(text, point, x, onClick)
     return button
 end
 
+function drawer.GetBar()
+    return SlateUIDB.collectButtons and bar or nil
+end
+
+-- The bar sits between the map and its title bar, or under the map while Blizzard's header is in place.
+function drawer.Anchor()
+    if not bar then return end
+    local title = SlateUIMinimapHeader
+    bar:ClearAllPoints()
+    panel:ClearAllPoints()
+    if title then
+        bar:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", 0, 0)
+        bar:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 0, 0)
+        panel:SetPoint("BOTTOMRIGHT", title, "TOPRIGHT", 0, 4)
+    else
+        bar:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", 0, 0)
+        bar:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, 0)
+        panel:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -4)
+    end
+    barEdges[2]:SetShown(not title)
+    redraw()
+end
+
+local function setArranging(value)
+    arranging, dragging = value, nil
+    arrangeButton:SetText(value and "Done" or "Arrange")
+    redraw()
+end
+
 local function createDrawer()
+    bar = CreateFrame("Frame", "SlateUIMinimapButtonBar", UIParent)
+    bar:SetHeight(barHeight)
+    bar:SetFrameStrata("MEDIUM")
+    bar:SetFrameLevel(5)
+    bar:EnableMouse(true)
+    barEdges = addon.Surface(bar, 0.97, "accent")
+
     panel = CreateFrame("Frame", "SlateUIMinimapDrawer", UIParent)
-    panel:SetSize(220, 148)
+    panel:SetSize(220, 170)
     panel:SetFrameStrata("DIALOG")
     panel:SetFrameLevel(50)
     panel:SetClampedToScreen(true)
     panel:EnableMouse(true)
     addon.Surface(panel, 0.97)
 
-    toggle = CreateFrame("Button", "SlateUIMinimapDrawerToggle", UIParent)
-    toggle:SetSize(24, 22)
-    toggle:SetPoint("TOPRIGHT", Minimap, "TOPRIGHT", -4, -4)
-    toggle:SetFrameStrata("DIALOG")
-    toggle:SetFrameLevel(60)
+    toggle = CreateFrame("Button", "SlateUIMinimapDrawerToggle", bar)
+    toggle:SetSize(barPitch, barPitch)
+    toggle:SetPoint("RIGHT", bar, "RIGHT", -1, 0)
+    toggle:SetFrameLevel(8)
     addon.Surface(toggle, 1)
     local label = toggle:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("CENTER")
@@ -275,7 +462,7 @@ local function createDrawer()
     toggle:SetScript("OnClick", open)
     -- Polled rather than using OnLeave, which also fires when moving onto a button inside the drawer.
     panel:SetScript("OnUpdate", function(self, elapsed)
-        if self:IsMouseOver() or toggle:IsMouseOver() then
+        if self:IsMouseOver() or toggle:IsMouseOver() or (arranging and (dragging or bar:IsMouseOver())) then
             away = 0
         else
             away = away + elapsed
@@ -283,8 +470,10 @@ local function createDrawer()
         end
     end)
 
-    panel:SetPoint("BOTTOMRIGHT", toggle, "TOPRIGHT", 0, 5)
     panel:Hide()
+    panel:SetScript("OnHide", function()
+        if arranging then setArranging(false) end
+    end)
     previousButton = makePageButton("Prev", "BOTTOMLEFT", 8, function()
         page = page - 1
         redraw()
@@ -293,9 +482,18 @@ local function createDrawer()
         page = page + 1
         redraw()
     end)
+    previousButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, 31)
+    nextButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 31)
+    arrangeButton = makePageButton("Arrange", "BOTTOM", 0, function() setArranging(not arranging) end)
+    arrangeButton:SetSize(80, 20)
     pageLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pageLabel:SetPoint("BOTTOM", panel, "BOTTOM", 0, 12)
+    pageLabel:SetPoint("BOTTOM", panel, "BOTTOM", 0, 36)
     addon.Paint()
+end
+
+local function anchorAll()
+    drawer.Anchor()
+    if addon.MinimapHeader then addon.MinimapHeader.Anchor() end
 end
 
 local function applyEnabled()
@@ -311,12 +509,18 @@ local function applyEnabled()
             return
         end
         if not panel then createDrawer() end
-        toggle:Show()
+        bar:Show()
+        anchorAll()
         refresh()
         if not ticker then ticker = C_Timer.NewTicker(2, refresh) end
     else
         if ticker then ticker:Cancel(); ticker = nil end
-        if panel then panel:Hide(); toggle:Hide() end
+        if panel then
+            if arranging then setArranging(false) end
+            panel:Hide()
+            bar:Hide()
+            anchorAll()
+        end
         for _, record in ipairs(records) do
             restoreButton(record)
             freeSlots[#freeSlots + 1] = record.slot
@@ -350,6 +554,8 @@ end
 
 function drawer.Initialize()
     if SlateUIDB.collectButtons == nil then SlateUIDB.collectButtons = true end
+    if type(SlateUIDB.favorites) ~= "table" then SlateUIDB.favorites = {} end
+    if type(SlateUIDB.iconUsage) ~= "table" then SlateUIDB.iconUsage = {} end
     local delay = SlateUIDB.drawerDelay
     if type(delay) ~= "number" or delay ~= delay then delay = defaultDelay end
     SlateUIDB.drawerDelay = math.max(minDelay, math.min(maxDelay, delay))

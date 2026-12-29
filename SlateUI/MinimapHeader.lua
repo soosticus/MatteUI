@@ -89,13 +89,19 @@ function header.Refresh()
     arrange()
 end
 
+function header.Anchor()
+    if not bar then return end
+    local below = addon.ButtonDrawer.GetBar() or Minimap
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 0)
+    bar:SetPoint("BOTTOMRIGHT", below, "TOPRIGHT", 0, 0)
+end
+
 function header.Apply()
     if not bar then
         bar = CreateFrame("Frame", "SlateUIMinimapHeader", MinimapCluster)
         -- Keeps the bar out of the cluster's automatic resize bounds.
         bar.ignoreInLayout = true
-        bar:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", 0, 0)
-        bar:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 0, 0)
         bar:SetHeight(height)
         bar:SetFrameLevel(MinimapCluster:GetFrameLevel() + 1)
         -- No bottom edge, so the bar and the map share one outline.
@@ -110,5 +116,7 @@ function header.Apply()
             hooksecurefunc("MiniMapIndicatorFrame_UpdatePosition", header.Refresh)
         end
     end
+    addon.ButtonDrawer.Anchor()
+    header.Anchor()
     arrange()
 end

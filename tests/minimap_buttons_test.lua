@@ -47,6 +47,11 @@ function frameMethods:SetEnabled(value) self.enabled = value end
 function frameMethods:SetText(value) self.text = value end
 function frameMethods:SetScript(name, callback) self.scripts[name] = callback end
 function frameMethods:RegisterEvent(name) self.events[name] = true end
+function frameMethods:HookScript(name, callback) self.hooks[name] = callback end
+function frameMethods:GetEffectiveScale() return 1 end
+function frameMethods:SetHeight(height) self.height = height end
+function frameMethods:SetAllPoints() end
+function frameMethods:RegisterForDrag() end
 function frameMethods:CreateFontString()
     local font = setmetatable({ points = {} }, { __index = frameMethods })
     self.fonts[#self.fonts + 1] = font
@@ -56,7 +61,7 @@ end
 function CreateFrame(kind, name, parent)
     local frame = setmetatable({
         kind = kind, name = name, children = {}, points = {}, fonts = {}, scripts = {}, events = {},
-        shown = true,
+        shown = true, hooks = {},
     }, { __index = frameMethods })
     frame:SetParent(parent)
     frames[#frames + 1] = frame
@@ -141,7 +146,13 @@ local otherParent = CreateFrame("Frame", "OtherAddon")
 local ownedElsewhere = makeIcon("LibDBIcon10_Other", otherParent)
 icons.Other = ownedElsewhere
 
-local addon = { Surface = function() end, Paint = function() end }
+local function edges()
+    local result = {}
+    for i = 1, 4 do result[i] = CreateFrame("Texture") end
+    return result
+end
+local addon = { Surface = edges, Border = edges, Paint = function() end }
+GameTooltip = {}
 assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
 addon.ButtonDrawer.Initialize()
 addon.ButtonDrawer.RegisterSettings({})
@@ -267,11 +278,73 @@ standalone.fadeOut.callback(standalone.fadeOut)
 assert(not standalone.fadeOut.stopped and standalone:GetAlpha() == 0,
     "disabled collector hooks must not interfere with addon behavior")
 assert(first.scripts.OnClick == handler and not hidden:IsShown())
-assert(not toggle:IsShown() and not panel:IsShown() and timers[#timers].cancelled)
+assert(not SlateUIMinimapButtonBar:IsShown() and not panel:IsShown() and timers[#timers].cancelled)
 
 local frameCount = #frames
 settings.SLATEUI_COLLECT_BUTTONS:SetValue(true)
 assert(#frames == frameCount, "re-enabling should reuse existing drawer slots")
 assert(first:GetParent():GetParent() == panel)
 assert(first.border:GetAlpha() == 0 and first.icon:GetWidth() == 26)
+
+local bar = SlateUIMinimapButtonBar
+assert(toggle:GetParent() == bar)
+for i = 1, 20 do icons["Extra" .. i]:Hide() end
+local alpha, bravo, charlie = makeIcon("LibDBIcon10_alpha"), makeIcon("BravoMinimapButton"), makeIcon("LibDBIcon10_Charlie")
+icons.alpha, icons.Charlie = alpha, charlie
+Minimap:SetSize(74, 74) -- room for two icons and the drawer button
+local function tick() timers[#timers].callback() end
+local function onBar()
+    local names = {}
+    for _, frame in ipairs(frames) do
+        local slot = frame:GetParent()
+        if slot and slot:GetParent() == bar and slot:IsShown() and frame.kind == "Button" and frame.name then
+            local x = select(4, slot:GetPoint(1))
+            names[(x - 1) / 24 + 1] = (frame.name:gsub("^LibDBIcon10_", ""))
+        end
+    end
+    return table.concat(names, ",")
+end
+tick()
+assert(onBar() == "alpha,BravoMinimapButton", "unused icons are alphabetical by display name: " .. onBar())
+assert(charlie:GetParent():GetParent() == panel, "the rest overflow into the drawer")
+
+local function use(button)
+    button.mouseOver = true
+    button.hooks.OnMouseUp(button)
+    button.mouseOver = false
+end
+bar.mouseOver = true
+use(charlie)
+tick()
+assert(onBar() == "alpha,BravoMinimapButton", "icons must not move under the cursor")
+bar.mouseOver = false
+tick()
+assert(onBar() == "Charlie,alpha", "the most used icon sorts first")
+
+local function click(text)
+    for _, frame in ipairs(frames) do
+        if frame.text == text then return frame.scripts.OnClick(frame) end
+    end
+    error("no button " .. text)
+end
+local function overlay(button) return button:GetParent().overlay end
+click("Arrange")
+overlay(bravo).scripts.OnClick()
+overlay(first).scripts.OnClick()
+assert(onBar() == "BravoMinimapButton,First", "favorites precede used icons in the order chosen")
+local function drag(source, target)
+    local from = overlay(source)
+    from.scripts.OnDragStart(from)
+    target:GetParent().mouseOver = true
+    from.scripts.OnDragStop(from)
+    target:GetParent().mouseOver = false
+end
+drag(first, bravo)
+assert(onBar() == "First,BravoMinimapButton", "favorites can be dragged into a new order")
+drag(charlie, first)
+assert(onBar() == "Charlie,First", "dropping onto a favorite makes the dragged icon one")
+overlay(charlie).scripts.OnClick()
+assert(table.concat(SlateUIDB.favorites, ",") == "LibDBIcon10_First,BravoMinimapButton")
+click("Done")
+assert(not overlay(first):IsShown())
 print("Minimap button drawer checks passed")

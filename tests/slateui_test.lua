@@ -270,7 +270,7 @@ assert(layouts == 6, "resizing should reapply the layout")
 UIParent.width = 500
 UIParent.height = 240
 setting("MINIMAP_SIZE"):SetValue(360)
-assert(Minimap.width == 192 and Minimap.height == 192 and SlateUIDB.minimapSize == 360,
+assert(Minimap.width == 184 and Minimap.height == 184 and SlateUIDB.minimapSize == 360,
     "the map should fit a small screen without overwriting the selected size")
 assert(layouts == 7)
 

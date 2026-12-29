@@ -71,6 +71,7 @@ local function surface(parent, opacity, borderColor)
 end
 
 addon.Surface = surface
+addon.Border = flatBorder
 addon.Paint = paint
 
 local function makePanel()
@@ -279,7 +280,8 @@ local function applyLayout()
     end
     local screenWidth = UIParent:GetWidth()
     local mapSize = math.min(SlateUIDB.minimapSize, math.max(1, (screenWidth - 48) / 2),
-        math.max(1, UIParent:GetHeight() - 48))
+        -- Leaves room above the map for the icon and title bars.
+        math.max(1, UIParent:GetHeight() - 56))
 
     MinimapCluster:ClearAllPoints()
     MinimapCluster:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 0)
