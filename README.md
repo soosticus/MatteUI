@@ -37,3 +37,7 @@ Matte surfaces cover the bottom area, action-button borders, tooltips, common fr
 ## Validation
 
 Run `luac -p` on each Lua file in `SlateUI`, `lua tests/minimap_buttons_test.lua`, `lua tests/gossip_test.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
+
+## License
+
+Released under the [MIT License](LICENSE).

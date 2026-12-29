@@ -2,6 +2,7 @@
 ## Title: SlateUI
 ## Notes: A flat, customizable bottom layout and window skin.
 ## Version: 0.1.0
+## X-License: MIT
 ## SavedVariables: SlateUIDB
 
 MinimapButtons.lua
