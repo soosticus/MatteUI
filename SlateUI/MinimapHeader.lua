@@ -73,7 +73,7 @@ local function arrange()
             MinimapZoneText:ClearAllPoints()
             MinimapZoneText:SetPoint("LEFT", zone, "LEFT", 2, 0)
             MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", -2, 0)
-            MinimapZoneText:SetJustifyH("CENTER")
+            MinimapZoneText:SetJustifyH("LEFT")
             MinimapZoneText:SetWordWrap(false)
         end
     end
