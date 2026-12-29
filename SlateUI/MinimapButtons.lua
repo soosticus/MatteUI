@@ -14,6 +14,7 @@ local perPage = 18
 local columns = 6
 local unpackValues = unpack or table.unpack
 local iconSize = 26
+local closeDelay = 2
 
 local function savePoints(button)
     local points = {}
@@ -265,16 +266,22 @@ local function createDrawer()
     local label = toggle:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("CENTER")
     label:SetText("...")
-    toggle:SetScript("OnClick", function()
-        if panel:IsShown() then panel:Hide() else panel:Show() end
+    local away = 0
+    local function open()
+        away = 0
+        panel:Show()
+    end
+    toggle:SetScript("OnEnter", open)
+    toggle:SetScript("OnClick", open)
+    -- Polled rather than using OnLeave, which also fires when moving onto a button inside the drawer.
+    panel:SetScript("OnUpdate", function(self, elapsed)
+        if self:IsMouseOver() or toggle:IsMouseOver() then
+            away = 0
+        else
+            away = away + elapsed
+            if away >= closeDelay then self:Hide() end
+        end
     end)
-    toggle:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Addon buttons")
-        GameTooltip:AddLine("Click to open or close the drawer.", 1, 1, 1)
-        GameTooltip:Show()
-    end)
-    toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     panel:SetPoint("BOTTOMRIGHT", toggle, "TOPRIGHT", 0, 5)
     panel:Hide()

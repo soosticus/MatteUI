@@ -37,6 +37,7 @@ function frameMethods:GetFrameLevel() return self.level or 1 end
 function frameMethods:SetClampedToScreen(value) self.clamped = value end
 function frameMethods:SetClipsChildren(value) self.clipsChildren = value end
 function frameMethods:EnableMouse() end
+function frameMethods:IsMouseOver() return self.mouseOver end
 function frameMethods:IsProtected() return self.protected end
 function frameMethods:IsShown() return self.shown end
 function frameMethods:Show() self.shown = true; self.shows = (self.shows or 0) + 1 end
@@ -157,8 +158,28 @@ assert(standalone.fadeOut.stopped and standalone:GetAlpha() == 1)
 assert(first.scripts.OnClick == handler and first.scripts.OnEnter == handler)
 assert(not hidden:IsShown(), "collecting must not show buttons hidden by their addon")
 assert(protected:GetParent() == Minimap and pin:GetParent() == Minimap and ownedElsewhere:GetParent() == otherParent)
+toggle.scripts.OnEnter(toggle)
+assert(panel:IsShown(), "hovering the toggle opens the drawer")
+local function elapse(seconds) panel.scripts.OnUpdate(panel, seconds) end
+panel.mouseOver = true
+elapse(10)
+panel.mouseOver, toggle.mouseOver = false, true
+elapse(10)
+assert(panel:IsShown(), "the drawer stays open while the mouse is over it or its toggle")
+toggle.mouseOver = false
+elapse(1.5)
+panel.mouseOver = true
+elapse(0.1)
+panel.mouseOver = false
+elapse(1.5)
+assert(panel:IsShown(), "returning to the drawer restarts the countdown")
+elapse(0.6)
+assert(not panel:IsShown(), "the drawer closes after the mouse has been away")
+toggle.scripts.OnEnter(toggle)
+elapse(1.5)
+assert(panel:IsShown(), "reopening starts a fresh countdown")
 toggle.scripts.OnClick()
-assert(panel:IsShown())
+assert(panel:IsShown(), "clicking after hovering must not close the drawer")
 
 local previous, nextButton
 for _, frame in ipairs(frames) do
