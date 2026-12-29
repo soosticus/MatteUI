@@ -74,7 +74,10 @@ C_Timer = {
     end,
     After = function(_, callback) callback() end,
 }
-Settings = { VarType = { Boolean = "boolean" } }
+Settings = { VarType = { Boolean = "boolean", Number = "number" } }
+MinimalSliderWithSteppersMixin = { Label = { Right = "right" } }
+function Settings.CreateSliderOptions() return { SetLabelFormatter = function() end } end
+function Settings.CreateSlider() end
 function Settings.RegisterProxySetting(_, key, _, _, _, getter, setter)
     local setting = { getter = getter, setter = setter }
     function setting:SetValue(value) self.setter(value) end
@@ -180,6 +183,12 @@ elapse(1.5)
 assert(panel:IsShown(), "reopening starts a fresh countdown")
 toggle.scripts.OnClick()
 assert(panel:IsShown(), "clicking after hovering must not close the drawer")
+settings.SLATEUI_DRAWER_DELAY:SetValue(5)
+elapse(4.5)
+assert(panel:IsShown(), "a changed delay applies to the existing drawer")
+elapse(0.6)
+assert(not panel:IsShown())
+toggle.scripts.OnEnter(toggle)
 
 local previous, nextButton
 for _, frame in ipairs(frames) do

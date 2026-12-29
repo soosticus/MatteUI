@@ -14,7 +14,7 @@ local perPage = 18
 local columns = 6
 local unpackValues = unpack or table.unpack
 local iconSize = 26
-local closeDelay = 2
+local defaultDelay, minDelay, maxDelay = 2, 0.5, 10
 
 local function savePoints(button)
     local points = {}
@@ -279,7 +279,7 @@ local function createDrawer()
             away = 0
         else
             away = away + elapsed
-            if away >= closeDelay then self:Hide() end
+            if away >= SlateUIDB.drawerDelay then self:Hide() end
         end
     end)
 
@@ -336,10 +336,23 @@ function drawer.RegisterSettings(category)
         "Collect minimap buttons", true, function() return SlateUIDB.collectButtons end, drawer.SetEnabled)
     Settings.CreateCheckbox(category, setting,
         "Collect addon launcher buttons in a drawer on the minimap. Disable to return them to their original positions.")
+
+    local delaySetting = Settings.RegisterProxySetting(category, "SLATEUI_DRAWER_DELAY", Settings.VarType.Number,
+        "Button drawer close delay", defaultDelay, function() return SlateUIDB.drawerDelay end,
+        function(value) SlateUIDB.drawerDelay = value end)
+    local options = Settings.CreateSliderOptions(minDelay, maxDelay, 0.5)
+    options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+        return string.format("%.1f s", value)
+    end)
+    Settings.CreateSlider(category, delaySetting, options,
+        "Seconds the minimap button drawer stays open after the mouse leaves it.")
 end
 
 function drawer.Initialize()
     if SlateUIDB.collectButtons == nil then SlateUIDB.collectButtons = true end
+    local delay = SlateUIDB.drawerDelay
+    if type(delay) ~= "number" or delay ~= delay then delay = defaultDelay end
+    SlateUIDB.drawerDelay = math.max(minDelay, math.min(maxDelay, delay))
     local events = CreateFrame("Frame")
     events:RegisterEvent("ADDON_LOADED")
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
