@@ -16,6 +16,7 @@ local pendingLayout = false
 local minimapHooked = false
 local windowHooked = false
 local barsHooked = false
+local unpack = unpack or table.unpack
 
 local function copyColor(color)
     return { color[1], color[2], color[3] }
@@ -192,32 +193,59 @@ local function stackBars(bars, side, scale)
     end
 end
 
-local function existing(...)
+-- Slots 1-4 are the left rows and 5-8 the right rows, bottom up. Values index barFrames.
+local barFrames = {
+    "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight",
+    "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7",
+}
+local emptySlot, stancePet = 0, #barFrames + 1
+local defaultSlots = { 1, 2, stancePet, emptySlot, 3, 4, 5, emptySlot }
+
+local function validSlots(slots)
+    if type(slots) ~= "table" then return false end
+    local used = {}
+    for i = 1, #defaultSlots do
+        local value = slots[i]
+        if type(value) ~= "number" or value % 1 ~= 0 or value < emptySlot or value > stancePet or used[value] then
+            return false
+        end
+        if value ~= emptySlot then used[value] = true end
+    end
+    return true
+end
+
+local function sideBars(firstSlot)
     local bars = {}
-    for i = 1, select("#", ...) do
-        local bar = select(i, ...)
-        if bar then bars[#bars + 1] = bar end
+    for slot = firstSlot, firstSlot + 3 do
+        local value = SlateUIDB.barSlots[slot]
+        if value == stancePet then
+            -- The stance/aura bar takes the lower row only for characters that have one.
+            local first, second = "PetActionBar", "StanceBar"
+            if GetNumShapeshiftForms() > 0 then first, second = second, first end
+            for _, name in ipairs({ first, second }) do
+                local bar = _G[name]
+                if bar then
+                    -- Otherwise Blizzard's bottom frame container takes the bar back whenever it is shown.
+                    if bar.BreakFromFrameManager and not bar.ignoreFramePositionManager then
+                        bar:BreakFromFrameManager()
+                    end
+                    bars[#bars + 1] = bar
+                end
+            end
+        elseif value ~= emptySlot and _G[barFrames[value]] then
+            bars[#bars + 1] = _G[barFrames[value]]
+        end
     end
     return bars
 end
 
 local function arrangeBars()
-    local left = existing(MainActionBar, MultiBarBottomLeft)
-    local right = existing(MultiBarBottomRight, MultiBarRight, MultiBarLeft, MultiBar5)
+    local left, right = sideBars(1), sideBars(5)
     local barWidth = 454
     for _, bars in ipairs({ left, right }) do
-        for _, bar in ipairs(bars) do barWidth = math.max(barWidth, bar:GetWidth()) end
-    end
-
-    -- The stance/aura bar takes the lower slot only for characters that have one.
-    local first, second = PetActionBar, StanceBar
-    if GetNumShapeshiftForms() > 0 then first, second = StanceBar, PetActionBar end
-    for _, bar in ipairs(existing(first, second)) do
-        -- Otherwise Blizzard's bottom frame container takes the bar back whenever it is shown.
-        if bar.BreakFromFrameManager and not bar.ignoreFramePositionManager then
-            bar:BreakFromFrameManager()
+        for _, bar in ipairs(bars) do
+            if bar ~= StanceBar and bar ~= PetActionBar then barWidth = math.max(barWidth, bar:GetWidth()) end
         end
-        left[#left + 1] = bar
     end
 
     local mapSpace = Minimap:GetWidth() + 48
@@ -278,9 +306,8 @@ local function applyLayout()
     _G.GetMinimapShape = function() return "SQUARE" end
     squareMinimap()
 
-    for _, bar in ipairs(existing(MainActionBar, MultiBarBottomLeft, MultiBarBottomRight,
-        MultiBarRight, MultiBarLeft, MultiBar5)) do
-        configureBar(bar)
+    for _, value in ipairs(SlateUIDB.barSlots) do
+        if barFrames[value] then configureBar(_G[barFrames[value]]) end
     end
     arrangeBars()
     if not barsHooked and hooksecurefunc and EditModeManagerFrame then
@@ -351,6 +378,35 @@ local function createSettings()
         Settings.CreateColorSwatch(category, setting)
     end
 
+    local slotSettings = {}
+    local function barChoices()
+        local choices = Settings.CreateControlTextContainer()
+        choices:Add(emptySlot, "Empty")
+        for i = 1, #barFrames do choices:Add(i, "Action Bar " .. i) end
+        choices:Add(stancePet, "Stance/aura and pet bars")
+        return choices:GetData()
+    end
+    for slot = 1, #defaultSlots do
+        local side, row = slot <= 4 and "Left" or "Right", (slot - 1) % 4 + 1
+        slotSettings[slot] = Settings.RegisterProxySetting(category, "SLATEUI_BAR_SLOT" .. slot,
+            Settings.VarType.Number, side .. " row " .. row .. (row == 1 and " (bottom)" or ""), defaultSlots[slot],
+            function() return SlateUIDB.barSlots[slot] end, function(value)
+                local slots = SlateUIDB.barSlots
+                local previous = slots[slot]
+                -- A bar can only be in one row, so picking one that is already placed swaps the two.
+                for other = 1, #defaultSlots do
+                    if other ~= slot and value ~= emptySlot and slots[other] == value then
+                        slots[other] = previous
+                        slotSettings[other]:NotifyUpdate()
+                    end
+                end
+                slots[slot] = value
+                if SlateUIDB.layout then applyLayout() end
+            end)
+        Settings.CreateDropdown(category, slotSettings[slot], barChoices,
+            "Bar shown in this row beside the minimap. A bar removed from every row stays put until you /reload.")
+    end
+
     Settings.RegisterAddOnCategory(category)
     return category
 end
@@ -384,6 +440,9 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
             SlateUIDB.minimapSize = 200
         else
             SlateUIDB.minimapSize = math.max(120, math.min(360, SlateUIDB.minimapSize))
+        end
+        if not validSlots(SlateUIDB.barSlots) then
+            SlateUIDB.barSlots = { unpack(defaultSlots) }
         end
         makePanel()
         addon.ButtonDrawer.Initialize()
