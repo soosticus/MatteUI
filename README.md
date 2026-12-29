@@ -20,6 +20,8 @@ Open **Settings → AddOns → SlateUI**, or use `/slate`, to choose a theme, cu
 
 The layout is opt-in because it moves Blizzard frames and reapplies on login or display-size changes. Disabling **Standard layout** cancels pending changes and stops reapplying it; it does not restore prior positions. Earlier versions moved and undocked the first two Blizzard chat windows; WoW saved those positions, so restore them manually if you use Blizzard chat.
 
+With the standard layout enabled, a title bar joined to the top of the minimap holds the tracking button, zone name, mail icon (only when you have mail), clock and calendar button. They remain Blizzard's own controls, so clicks and tooltips work as usual. Long zone names are truncated on small minimaps; hover for the full name. The addon compartment button and instance difficulty flag move inside the map's left corners, and the day/night indicator is hidden.
+
 The layout uses Blizzard's existing minimap and action buttons, including their bindings and combat behavior; it does not create replacement buttons. The square minimap reports its shape to compatible minimap-button addons. Disable other addons' minimap or action-bar positioning features before testing to avoid competing layouts. Leatrix Plus also provides unrelated features that SlateUI does not replace.
 
 **Auto-select single dialog option** is on by default: when an NPC such as a banker or vendor offers exactly one dialog option and no quests, SlateUI chooses it. Hold Shift while talking to read the dialog instead, or turn the setting off. Locked options and innkeepers' "make this inn your home" option are left alone, and purchase confirmations still appear. Disable other addons' gossip automation to avoid conflicts.

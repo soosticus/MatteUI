@@ -6,4 +6,5 @@
 
 MinimapButtons.lua
 Gossip.lua
+MinimapHeader.lua
 SlateUI.lua

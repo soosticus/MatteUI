@@ -34,8 +34,9 @@ function methods:CreateFontString() return self:CreateTexture() end
 for _, name in ipairs({
     "SetAllPoints", "SetHeight", "SetWidth", "SetFrameStrata", "EnableMouse",
     "SetMovable", "RegisterForDrag", "SetTextColor", "SetJustifyH",
-    "StartMoving", "StopMovingOrSizing",
+    "StartMoving", "StopMovingOrSizing", "SetWordWrap", "SetTexture",
 }) do methods[name] = function() end end
+function methods:HookScript(name, callback) self.hooks[name] = callback end
 
 function CreateFrame(kind, name, parent, template)
     local object = setmetatable({ scripts = {}, events = {}, hooks = {}, settings = {}, kind = kind }, { __index = methods })
@@ -141,6 +142,15 @@ local chunk = assert(loadfile("SlateUI/SlateUI.lua"))
 local addon = {}
 assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
+assert(loadfile("SlateUI/MinimapHeader.lua"))("SlateUI", addon)
+
+GameTimeFrame = CreateFrame("Button")
+MinimapZoneText = CreateFrame("Frame")
+MinimapCluster.Tracking = CreateFrame("Frame")
+MinimapCluster.IndicatorFrame = CreateFrame("Frame")
+MinimapCluster.IndicatorFrame.MailFrame = CreateFrame("Frame")
+MinimapCluster.DielFrame = CreateFrame("Frame")
+MinimapCluster.SetHeaderUnderneath = function() end
 chunk("SlateUI", addon)
 local eventFrame
 for _, object in ipairs(objects) do
@@ -196,6 +206,23 @@ assert(Minimap.width == 300 and Minimap.height == 300 and MinimapCluster.clamped
 assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and GetMinimapShape() == "SQUARE")
 setting("ACCENT"):SetValue("ff334d66")
 assert(math.abs(Minimap.textures[1].color[1] - 0.2) < 0.001, "accent color must update the minimap border")
+local header = SlateUIMinimapHeader
+local zone, mail = MinimapCluster.ZoneTextButton, MinimapCluster.IndicatorFrame.MailFrame
+assert(header.point[2] == Minimap and MinimapCluster.Tracking.point[2] == header)
+assert(zone.point[2] == header and zone.point[4] == -26, "no clock loaded yet and no mail")
+assert(not MinimapCluster.DielFrame.shown)
+TimeManagerClockButton = CreateFrame("Button")
+event("ADDON_LOADED", "Blizzard_TimeManager")
+assert(TimeManagerClockButton.point[2] == header and zone.point[4] == -66, "a late clock joins the bar")
+mail:Show()
+mail.hooks.OnShow()
+assert(zone.point[4] == -88, "the zone name makes room for new mail")
+mail:Hide()
+mail.hooks.OnHide()
+assert(zone.point[4] == -66)
+GameTimeFrame.point = nil
+MinimapCluster.hooks.SetHeaderUnderneath()
+assert(GameTimeFrame.point[2] == header, "Edit Mode must not pull pieces out of the bar")
 assert(MainActionBar.point[1] == "BOTTOMRIGHT" and MainActionBar.point[2] == Minimap)
 assert(MultiBarBottomLeft.point[2] == MainActionBar)
 assert(MultiBarBottomRight.point[2] == Minimap and MultiBarRight.point[2] == MultiBarBottomRight)

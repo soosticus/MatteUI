@@ -60,13 +60,14 @@ local function flatBorder(parent, colorKey)
     edges[4]:SetPoint("BOTTOMRIGHT")
     edges[4]:SetWidth(1)
     surfaces[#surfaces + 1] = { edges = edges, borderColor = colorKey }
+    return edges
 end
 
-local function surface(parent, opacity)
+local function surface(parent, opacity, borderColor)
     local background = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
     background:SetAllPoints(parent)
     surfaces[#surfaces + 1] = { background = background, edges = {}, opacity = opacity }
-    flatBorder(parent)
+    return flatBorder(parent, borderColor)
 end
 
 addon.Surface = surface
@@ -290,19 +291,18 @@ local function applyLayout()
     Minimap:ClearAllPoints()
     Minimap:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 4)
     Minimap:SetSize(mapSize, mapSize)
-    if MinimapCluster.ZoneTextButton then
-        moveFrame(MinimapCluster.ZoneTextButton, "BOTTOM", Minimap, "TOP", 0, 4)
-    end
     if container and container.PlayerCoords then
         moveFrame(container.PlayerCoords, "BOTTOM", Minimap, "BOTTOM", 0, 4)
     end
     if not minimapHooked then
         minimapHooked = true
-        flatBorder(Minimap, "accent")
+        -- The title bar closes the top of the outline.
+        flatBorder(Minimap, "accent")[1]:Hide()
         if hooksecurefunc and MinimapCluster.UpdateMinimapConfig then
             hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", squareMinimap)
         end
     end
+    addon.MinimapHeader.Apply()
     _G.GetMinimapShape = function() return "SQUARE" end
     squareMinimap()
 
@@ -452,6 +452,7 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         skinFrames()
     elseif SlateUIDB and settingsCategory and event == "ADDON_LOADED" then
         if not InCombatLockdown() then skinFrames() end
+        if name == "Blizzard_TimeManager" then addon.MinimapHeader.Refresh() end
     elseif SlateUIDB and settingsCategory and event == "PLAYER_ENTERING_WORLD" then
         if not InCombatLockdown() then skinFrames() end
         if SlateUIDB.layout then applyLayout() end
