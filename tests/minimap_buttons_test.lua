@@ -155,7 +155,7 @@ end
 local surfaceShown = {}
 local divider
 local addon = {
-    Surface = surface, Border = surface, Paint = function() end,
+    Surface = surface, Border = surface,
     ShowSurface = function(record, shown) surfaceShown[#surfaceShown + 1] = shown end,
     CreateBottomDivider = function(parent)
         divider = CreateFrame("Texture", nil, parent)

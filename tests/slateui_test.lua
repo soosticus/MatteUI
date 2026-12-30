@@ -352,6 +352,10 @@ assert(SlateUIMinimapHeader.textureCount == 1 and titleDivider.height == 1
     "the title bar has just one thin line along its bottom edge")
 setting("BORDER"):SetValue("ff334d66")
 assert(math.abs(titleDivider.color[1] - 0.2) < 0.001, "the divider follows the border color")
+local late = addon.Surface(CreateFrame("Frame"), 0.5)
+assert(math.abs(late.ring.color[1] - 0.2) < 0.001 and late.background.color[4] == 0.5,
+    "surfaces created after the last repaint start in the current colors")
+assert(math.abs(addon.CreateBottomDivider(CreateFrame("Frame")).color[1] - 0.2) < 0.001)
 assert(mapPanel.points.TOPLEFT[2] == SlateUIMinimapHeader, "the map backing reaches the title bar")
 SlateUIMinimapHeader.top = 500
 MultiBarLeft.height = 360

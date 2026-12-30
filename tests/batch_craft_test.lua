@@ -80,7 +80,7 @@ end
 
 local positions = { batchCraft = {}, second = {} }
 local saved = positions.batchCraft
-local addon = { Surface = noOp, Paint = noOp, IsLayoutEnabled = function() return true end,
+local addon = { Surface = noOp, IsLayoutEnabled = function() return true end,
     GetElementPlacement = function(id) return assert(positions[id]) end,
     GetAccentColor = function() return 0.4, 0.8, 0.6 end }
 assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)

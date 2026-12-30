@@ -301,7 +301,6 @@ local function updateOverlay(record)
     local favorite = favoriteIndex(record.name) ~= nil
     overlay.outline.ring:SetShown(favorite)
     overlay:Show()
-    addon.Paint()
 end
 
 local function barCapacity()
@@ -426,7 +425,6 @@ function drawer.Anchor()
     -- Under the title bar, the panel behind the map is the bar's background.
     addon.ShowSurface(barSurface, not title)
     barDivider:SetShown(title ~= nil)
-    addon.Paint()
     redraw()
 end
 
@@ -496,7 +494,6 @@ local function createDrawer()
     arrangeButton:SetSize(80, 20)
     pageLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pageLabel:SetPoint("BOTTOM", panel, "BOTTOM", 0, 36)
-    addon.Paint()
 end
 
 local function anchorAll()

@@ -70,7 +70,6 @@ local function createIndicator()
     text = progress:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     text:SetPoint("CENTER")
     indicator:SetScript("OnUpdate", update)
-    addon.Paint()
     return indicator
 end
 

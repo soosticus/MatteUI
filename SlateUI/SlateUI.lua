@@ -72,18 +72,22 @@ function addon.IsLayoutEnabled()
     return layoutProfile ~= nil and layoutProfile.layout ~= false
 end
 
-local function paint()
-    for _, surface in ipairs(surfaces) do
-        local bg, border = colorProfile.background, colorProfile[surface.borderColor or "border"]
-        if surface.background then
-            surface.background:SetVertexColor(bg[1], bg[2], bg[3], surface.opacity)
-        end
-        surface.ring:SetVertexColor(border[1], border[2], border[3], 1)
+local function paintSurface(surface)
+    local bg, border = colorProfile.background, colorProfile[surface.borderColor or "border"]
+    if surface.background then
+        surface.background:SetVertexColor(bg[1], bg[2], bg[3], surface.opacity)
     end
+    surface.ring:SetVertexColor(border[1], border[2], border[3], 1)
+end
+
+local function paintDivider(divider)
     local border = colorProfile.border
-    for _, divider in ipairs(dividers) do
-        divider:SetColorTexture(border[1], border[2], border[3], 0.65)
-    end
+    divider:SetColorTexture(border[1], border[2], border[3], 0.65)
+end
+
+local function paint()
+    for _, surface in ipairs(surfaces) do paintSurface(surface) end
+    for _, divider in ipairs(dividers) do paintDivider(divider) end
     addon.CastBar.Paint()
     addon.StatusBars.Paint()
     addon.Windows.Paint()
@@ -110,6 +114,8 @@ local function addSurface(parent, colorKey, shape, opacity)
     surface.ring = roundedTexture(parent, "OVERLAY", 7)
     setShape(surface, shape)
     surfaces[#surfaces + 1] = surface
+    -- New pieces take the current colors right away instead of waiting for the next repaint.
+    if colorProfile then paintSurface(surface) end
     return surface
 end
 
@@ -125,6 +131,7 @@ function addon.CreateBottomDivider(parent)
     divider:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT")
     divider:SetHeight(1)
     dividers[#dividers + 1] = divider
+    if colorProfile then paintDivider(divider) end
     return divider
 end
 
@@ -550,7 +557,6 @@ local function arrangeBars()
         mapPanel = CreateFrame("Frame", nil, UIParent)
         mapPanel:SetFrameStrata("BACKGROUND")
         addSurface(mapPanel, nil, "top", 0.92).ring:Hide()
-        paint()
     end
     panelSides, panelScale = { left, right }, scale
     updateBarPanel()
