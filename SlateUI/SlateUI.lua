@@ -84,6 +84,7 @@ local function paint()
         divider:SetColorTexture(border[1], border[2], border[3], 0.65)
     end
     addon.CastBar.Paint()
+    addon.StatusBars.Paint()
 end
 
 local function roundedTexture(parent, layer, sublevel)
@@ -248,6 +249,7 @@ local function skinFrames()
     end
     skinMenuBars()
     addon.CastBar.Skin()
+    addon.StatusBars.Skin()
     if MainActionBar then
         if MainActionBar.BorderArt then MainActionBar.BorderArt:SetAlpha(0) end
         if MainActionBar.EndCaps then MainActionBar.EndCaps:SetAlpha(0) end

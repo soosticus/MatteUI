@@ -15,4 +15,5 @@ MinimapHeader.lua
 EditMode.lua
 BatchCraft.lua
 CastBar.lua
+StatusBars.lua
 SlateUI.lua

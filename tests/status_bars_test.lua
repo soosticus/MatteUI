@@ -1,0 +1,135 @@
+function hooksecurefunc(object, name, callback)
+    local original = object[name]
+    object[name] = function(...)
+        original(...)
+        callback(...)
+    end
+end
+
+local function region()
+    local object = { alpha = 1, texture = "atlas" }
+    function object:SetAlpha(alpha) self.alpha = alpha end
+    function object:SetTexture(path) self.texture = path end
+    function object:SetAtlas(atlas) self.texture = atlas end
+    function object:SetColorTexture(...) self.texture, self.color = "color", { ... } end
+    function object:SetSize(width, height) self.width, self.height = width, height end
+    function object:SetWidth(width) self.width = width end
+    function object:SetAllPoints() end
+    function object:ClearAllPoints() end
+    function object:SetPoint() end
+    return object
+end
+
+local tooltipLines = {}
+GameTooltip = { IsShown = function() return true end, Show = function() end,
+    AddLine = function(_, text) tooltipLines[#tooltipLines + 1] = text end }
+local pet, petXP, petMax = true, 300, 1200
+function UnitExists(unit) return unit == "pet" and pet end
+function GetPetExperience() return petXP, petMax end
+FACTION_BAR_COLORS = { [4] = { r = 0.9, g = 0.7, b = 0 } }
+StatusTrackingBarInfo = { BarsEnum = { Reputation = 1, Experience = 4 } }
+
+local events
+function CreateFrame(kind)
+    local frame = region()
+    function frame:CreateTexture() return region() end
+    function frame:SetHeight(height) self.height = height end
+    function frame:SetFrameLevel() end
+    function frame:SetStatusBarTexture(path) self.fill = path end
+    function frame:SetStatusBarColor(...) self.color = { ... } end
+    function frame:SetMinMaxValues(_, max) self.max = max end
+    function frame:SetValue(value) self.value = value end
+    function frame:Show() self.shown = true end
+    function frame:Hide() self.shown = false end
+    function frame:RegisterEvent() end
+    function frame:RegisterUnitEvent() end
+    function frame:SetScript(_, handler) self.handler = handler end
+    if kind == "Frame" then events = frame end
+    return frame
+end
+
+local function statusBar()
+    local bar = CreateFrame("StatusBar")
+    for _, key in ipairs({ "Background", "Underlay", "Overlay", "GainFlareAnimationTexture", "LevelUpTexture" }) do
+        bar[key] = region()
+    end
+    function bar:GetHeight() return 14 end
+    function bar:GetFrameLevel() return 3 end
+    function bar:SetBarTexture(atlas) self:SetStatusBarTexture(atlas) end
+    function bar:SetAnimationTextures(flare, levelUp)
+        self.GainFlareAnimationTexture:SetAtlas(flare)
+        self.LevelUpTexture:SetAtlas(levelUp)
+    end
+    return bar
+end
+
+local function trackingBar()
+    local bar = { StatusBar = statusBar(), scripts = {} }
+    function bar:HookScript(event, handler) self.scripts[event] = handler end
+    return bar
+end
+
+local experience = trackingBar()
+experience.ExhaustionLevelFillBar = region()
+experience.ExhaustionTick = { Normal = region(), Highlight = region() }
+local reputation = trackingBar()
+function reputation:UpdateBarTextures(reaction)
+    self.StatusBar:SetBarTexture("UI-HUD-ExperienceBar-Fill-Reputation-Faction-" .. reaction)
+end
+
+local divider = { BarDividerTexture = region() }
+MainStatusTrackingBarContainer = {
+    BarFrameTexture = region(),
+    bars = { [1] = reputation, [4] = experience },
+    HorizontalDividersPool = { EnumerateActive = function() return pairs({ [divider] = true }) end },
+    UpdateDividers = function() end,
+}
+
+local palette = { accent = { 0.4, 0.8, 0.6 }, border = { 0.2, 0.3, 0.25 }, background = { 0.05, 0.1, 0.08 } }
+local surfaces = {}
+local addon = {
+    Surface = function(parent) surfaces[#surfaces + 1] = parent end,
+    GetPaletteColor = function(key) return unpack(palette[key]) end,
+}
+assert(loadfile("SlateUI/StatusBars.lua"))("SlateUI", addon)
+addon.StatusBars.Skin()
+addon.StatusBars.Skin()
+
+local container = MainStatusTrackingBarContainer
+assert(#surfaces == 1 and surfaces[1] == container and container.BarFrameTexture.alpha == 0)
+assert(experience.StatusBar.Background.alpha == 0 and experience.StatusBar.GainFlareAnimationTexture.texture == nil)
+assert(experience.StatusBar.fill:find("WHITE8X8") and experience.StatusBar.color[1] == 0.4, "experience uses the accent")
+assert(experience.ExhaustionLevelFillBar.color[4] == 0.35, "rested experience is a faded accent")
+assert(experience.ExhaustionTick.Normal.width == 2 and experience.ExhaustionTick.Normal.height == 14)
+assert(divider.BarDividerTexture.width == 1 and divider.BarDividerTexture.color[1] == 0.2, "segments are thin lines")
+
+experience.StatusBar:SetBarTexture("UI-HUD-ExperienceBar-Fill-Rested")
+experience.StatusBar:SetAnimationTextures("flare", "levelup")
+assert(experience.StatusBar.fill:find("WHITE8X8") and experience.StatusBar.LevelUpTexture.texture == nil,
+    "Blizzard's later texture changes stay flat")
+
+reputation:UpdateBarTextures(4)
+assert(reputation.StatusBar.fill:find("WHITE8X8") and reputation.StatusBar.color[1] == 0.9, "reputation uses its standing color")
+reputation:UpdateBarTextures(5, true)
+assert(reputation.StatusBar.color[1] == 0.31, "renown factions are blue")
+
+local petLine = assert(experience.SlatePetLine, "the pet line is created")
+assert(petLine.shown and petLine.max == 1200 and petLine.value == 300 and petLine.height == 3)
+assert(math.abs(petLine.color[1] - 0.7) < 1e-9, "the pet line is a lighter accent")
+experience.scripts.OnEnter()
+assert(tooltipLines[1] == "Pet experience: 300 / 1200")
+petXP = 900
+events.handler()
+assert(petLine.value == 900)
+pet = false
+events.handler()
+assert(not petLine.shown, "the line hides without a pet")
+pet, petMax = true, 0
+events.handler()
+assert(not petLine.shown, "pets that do not level have no line")
+
+palette.accent = { 0.1, 0.2, 0.9 }
+palette.border = { 0.5, 0.5, 0.5 }
+addon.StatusBars.Paint()
+assert(experience.StatusBar.color[3] == 0.9 and divider.BarDividerTexture.color[1] == 0.5, "theme changes repaint")
+print("Status bar checks passed")
