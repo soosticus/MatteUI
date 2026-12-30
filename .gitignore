@@ -1,0 +1,4 @@
+# BigWigs packager output and local secrets
+.release/
+.env
+luac.out

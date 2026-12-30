@@ -1,8 +1,10 @@
 ## Interface: 16001
 ## Title: SlateUI
 ## Notes: A flat, customizable bottom layout and window skin.
-## Version: 0.1.0
+## Version: @project-version@
+## Author: soosticus
 ## X-License: MIT
+## X-Website: https://github.com/soosticus/SlateUI
 ## SavedVariables: SlateUIDB
 ## SavedVariablesPerCharacter: SlateUICharacterDB
 ## OptionalDeps: LayerSwap, LibSharedMedia-3.0

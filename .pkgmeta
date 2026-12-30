@@ -1,0 +1,25 @@
+package-as: SlateUI
+
+# The addon lives in the SlateUI/ subfolder of the repository; flatten it so the
+# zip contains SlateUI/SlateUI.toc.
+move-folders:
+  SlateUI/SlateUI: SlateUI
+
+enable-nolib-creation: no
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+optional-dependencies:
+  - libsharedmedia-3-0
+
+ignore:
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - docs
+  - scripts
+  - tests
+  - README.md
+  - "*.code-workspace"
