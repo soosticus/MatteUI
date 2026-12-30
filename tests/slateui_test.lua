@@ -115,14 +115,19 @@ function Settings.RegisterProxySetting(category, key, valueType, label, default,
     panel[#panel + 1] = key:gsub("^SLATEUI_", "")
     return setting
 end
-function Settings.CreateCheckbox(category, setting) setting.control = "checkbox" end
+local parented = {}
+local function control(setting)
+    return { SetParentInitializer = function(_, _, predicate) parented[setting] = predicate end }
+end
+function Settings.CreateCheckbox(category, setting) setting.control = "checkbox" return control(setting) end
 function Settings.CreateColorSwatch(category, setting) setting.control = "swatch" end
 function Settings.CreateDropdown(category, setting, options)
     setting.control, setting.options = "dropdown", options
-    return {}
+    return control(setting)
 end
 function Settings.CreateSlider(category, setting, options)
     setting.control, setting.options = "slider", options
+    return control(setting)
 end
 function Settings.CreateSliderOptions(minimum, maximum, step)
     local options = { min = minimum, max = maximum, step = step }
@@ -171,9 +176,11 @@ local function event(name, arg) eventFrame.scripts.OnEvent(eventFrame, name, arg
 local function setting(name) return assert(registeredSettings["SLATEUI_" .. name]) end
 
 SlateUIDB = { collectButtons = false }
+local panelIndex = #objects + 1
 event("ADDON_LOADED", "SlateUI")
-assert(SlateUIDB.theme == 1 and not SlateUIDB.layout and SlateUIDB.minimapSize == 200)
-assert(not MainActionBar.point, "layout must be opt-in")
+local bottomPanel = objects[panelIndex]
+assert(SlateUIDB.theme == 1 and SlateUIDB.layout == "standard" and SlateUIDB.minimapSize == 200)
+assert(not MainActionBar.point, "frames move once the player enters the world")
 assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
     "[Layout] LAYOUT MINIMAP_SIZE",
     "[Colors] THEME BACKGROUND BORDER ACCENT",
@@ -184,7 +191,12 @@ assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
 }, " "), "settings are grouped under their section headers")
 SlashCmdList.SLATEUI("")
 assert(Settings.opened == "SlateUI" and Settings.category.name == "SlateUI")
-assert(setting("LAYOUT").control == "checkbox" and setting("THEME").control == "dropdown")
+assert(setting("LAYOUT").control == "dropdown" and setting("THEME").control == "dropdown")
+assert(#setting("LAYOUT").options() == 2 and parented[setting("MINIMAP_SIZE")]()
+    and parented[setting("BAR_SLOT8")]())
+setting("LAYOUT"):SetValue("off")
+assert(SlateUIDB.layout == false and bottomPanel.shown == false and not parented[setting("MINIMAP_SIZE")](),
+    "turning the layout off hides the panel and disables its settings")
 assert(setting("COLLECT_BUTTONS").control == "checkbox" and not setting("COLLECT_BUTTONS"):GetValue())
 assert(#setting("THEME").options() == 3)
 assert(setting("MINIMAP_SIZE").options.min == 120 and setting("MINIMAP_SIZE").options.max == 360)
@@ -209,7 +221,8 @@ event("ADDON_LOADED", "Blizzard_Test")
 assert(TestPanel.textureCount == 5, "loading another addon must not duplicate window skins")
 
 combat = true
-setting("LAYOUT"):SetValue(true)
+setting("LAYOUT"):SetValue("standard")
+assert(bottomPanel.shown)
 assert(SlateUIDB.layout and not MainActionBar.point and layouts == 0)
 setting("MINIMAP_SIZE"):SetValue(300)
 assert(SlateUIDB.minimapSize == 300 and not Minimap.point)
@@ -294,7 +307,7 @@ assert(layouts == 7)
 
 combat = true
 SlashCmdList.SLATEUI("layout")
-setting("LAYOUT"):SetValue(false)
+setting("LAYOUT"):SetValue("off")
 combat = false
 event("PLAYER_REGEN_ENABLED")
 assert(not SlateUIDB.layout and layouts == 7, "stopping must cancel a queued layout")
@@ -304,7 +317,7 @@ assert(layouts == 7, "stopped layouts must not reapply on login")
 local function slots() return table.concat(SlateUIDB.barSlots, ",") end
 assert(slots() == "1,2,9,0,3,4,5,0")
 assert(setting("BAR_SLOT1").control == "dropdown" and #setting("BAR_SLOT8").options() == 10)
-setting("LAYOUT"):SetValue(true)
+setting("LAYOUT"):SetValue("standard")
 setting("BAR_SLOT2"):SetValue(3)
 assert(slots() == "1,3,9,0,2,4,5,0" and setting("BAR_SLOT5").notified == 1, "picking a placed bar swaps rows")
 assert(MultiBarBottomRight.point[2] == MainActionBar and MultiBarBottomLeft.point[2] == Minimap)

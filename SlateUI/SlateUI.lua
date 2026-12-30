@@ -12,6 +12,7 @@ local skinnedWindows = {}
 local skinnedButtons = {}
 local settingsCategory
 local layoutSetting
+local bottomPanel
 local pendingLayout = false
 local minimapHooked = false
 local windowHooked = false
@@ -335,18 +336,26 @@ local function createSettings()
     end
 
     section("Layout")
-    layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.Boolean,
-        "Standard layout", false, function() return not not SlateUIDB.layout end, function(value)
-            SlateUIDB.layout = value
-            if value then
+    local function layoutEnabled() return SlateUIDB.layout ~= false end
+    layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.String,
+        "Layout", "standard", function() return SlateUIDB.layout or "off" end, function(value)
+            SlateUIDB.layout = value ~= "off" and value
+            if SlateUIDB.layout then
+                bottomPanel:Show()
                 applyLayout()
             else
+                bottomPanel:Hide()
                 pendingLayout = false
-                print("|cff80c9a0SlateUI:|r Layout will no longer be reapplied. Existing positions are unchanged.")
+                print("|cff80c9a0SlateUI:|r Layout turned off. /reload to return the frames to Blizzard's positions.")
             end
         end)
-    Settings.CreateCheckbox(category, layoutSetting,
-        "Move the minimap and the action, stance and pet bars. Disabling does not restore prior positions.")
+    local layoutControl = Settings.CreateDropdown(category, layoutSetting, function()
+        local choices = Settings.CreateControlTextContainer()
+        choices:Add("standard", "Standard")
+        choices:Add("off", "Off")
+        return choices:GetData()
+    end, "Standard puts a square minimap at the bottom center with the action, stance and pet bars beside it. "
+        .. "Off leaves them to Blizzard's Edit Mode.")
 
     local sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_MINIMAP_SIZE", Settings.VarType.Number,
         "Minimap size", 200, function() return SlateUIDB.minimapSize end, function(value)
@@ -358,7 +367,7 @@ local function createSettings()
         return string.format("%d", math.floor(value + 0.5))
     end)
     Settings.CreateSlider(category, sizeSetting, sliderOptions,
-        "Size in UI units. The layout must be enabled; changes made in combat apply afterwards.")
+        "Size in UI units. Changes made in combat apply afterwards."):SetParentInitializer(layoutControl, layoutEnabled)
 
     section("Colors")
     local themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.Number,
@@ -415,6 +424,7 @@ local function createSettings()
             end)
         Settings.CreateDropdown(category, slotSettings[slot], barChoices,
             "Bar shown in this row beside the minimap. A bar removed from every row stays put until you /reload.")
+            :SetParentInitializer(layoutControl, layoutEnabled)
     end
 
     section("Minimap buttons and title bar")
@@ -432,7 +442,7 @@ SLASH_SLATEUI1 = "/slate"
 SlashCmdList.SLATEUI = function(message)
     message = message:lower():match("^%s*(.-)%s*$")
     if message == "layout" then
-        if SlateUIDB.layout then applyLayout() else layoutSetting:SetValue(true) end
+        if SlateUIDB.layout then applyLayout() else layoutSetting:SetValue("standard") end
     elseif message == "" then
         Settings.OpenToCategory(settingsCategory:GetID())
     else
@@ -461,7 +471,10 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         if not validSlots(SlateUIDB.barSlots) then
             SlateUIDB.barSlots = { unpack(defaultSlots) }
         end
-        makePanel()
+        -- false is an explicit "Off"; true was saved by the earlier checkbox.
+        if SlateUIDB.layout ~= false then SlateUIDB.layout = "standard" end
+        bottomPanel = makePanel()
+        if not SlateUIDB.layout then bottomPanel:Hide() end
         addon.ButtonDrawer.Initialize()
         addon.Gossip.Initialize()
         addon.LayerSwap.Initialize()
