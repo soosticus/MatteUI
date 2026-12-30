@@ -51,7 +51,8 @@ Things to check before the first release:
 
 1. **Create the CurseForge project** at <https://authors.curseforge.com/> (game: World
    of Warcraft; a category such as "HUDs" or "Action Bars" fits). Paste
-   `docs/curseforge.md` as the description. `.pkgmeta` declares LibSharedMedia-3.0
+   `docs/curseforge.md` as the description and upload `docs/icon.png` as the
+   project avatar. `.pkgmeta` declares LibSharedMedia-3.0
    (`libsharedmedia-3-0`) as an optional dependency, which the packager sets on each
    uploaded file.
 2. **Add the project ID to the TOC.** It is shown in the "About Project" box on the

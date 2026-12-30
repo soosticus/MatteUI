@@ -3,6 +3,7 @@
 ## Notes: A flat, customizable bottom layout and window skin.
 ## Version: @project-version@
 ## Author: soosticus
+## IconTexture: Interface\AddOns\SlateUI\Media\Icon
 ## X-License: MIT
 ## X-Website: https://github.com/soosticus/SlateUI
 ## SavedVariables: SlateUIDB
