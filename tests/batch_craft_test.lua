@@ -46,8 +46,10 @@ function CreateFrame()
         StopMovingOrSizing = function(self) self.moving = false end,
         GetCenter = function(self)
             if self.centerX then return self.centerX, self.centerY end
+            -- WoW anchor offsets and GetCenter both use the frame's own scaled units.
             local x, y = UIParent:GetCenter()
-            return x / self.scale + self.x, y / self.scale + self.y
+            local scale = self:GetScale()
+            return (x + self.x * scale) / scale, (y + self.y * scale) / scale
         end,
         SetStatusBarTexture = noOp, SetStatusBarColor = noOp,
         SetMinMaxValues = function(self, _, max) self.max = max end,
@@ -68,6 +70,12 @@ function CreateFrame()
     }
     frames[#frames + 1] = frame
     return frame
+end
+
+local function assertVisualCenter(frame, x, y, message)
+    local centerX, centerY = frame:GetCenter()
+    local scale = frame:GetScale()
+    assert(math.abs(centerX * scale - x) < 1e-9 and math.abs(centerY * scale - y) < 1e-9, message)
 end
 
 local positions = { batchCraft = {}, second = {} }
@@ -135,8 +143,10 @@ indicator:OnMouseUp("RightButton")
 menu.Scale["125%"]()
 assert(menu.Scale["125% checked"]() and indicator.scale == 1.25 and indicator.x == 48 and indicator.y == 32,
     "scaling preserves the screen position")
+assertVisualCenter(indicator, 560, 340, "scaling keeps the visual center in place")
 menu["Center horizontally"]()
 assert(saved.x == 0 and saved.y == 40)
+assertVisualCenter(indicator, 500, 340, "centering horizontally at 125% lands on the screen's center line")
 indicator:OnDragStart()
 indicator.centerX, indicator.centerY = 448, 272
 indicator:OnDragStop()
@@ -144,6 +154,10 @@ indicator.centerX, indicator.centerY = nil, nil
 assert(saved.x == 60 and saved.y == 40, "dragging at a nondefault scale saves screen-space offsets")
 menu["Center vertically"]()
 assert(saved.x == 60 and saved.y == 0)
+assertVisualCenter(indicator, 560, 300, "centering vertically at 125% keeps the horizontal position")
+menu.Scale["75%"]()
+assertVisualCenter(indicator, 560, 300, "shrinking keeps the visual center in place")
+menu.Scale["125%"]()
 menu["Center on screen"]()
 assert(saved.x == 0 and saved.y == 0)
 callbacks["EditMode.Exit"]()
@@ -162,7 +176,7 @@ assert(indicator.shown and not indicator.mouse and indicator.anchor == SlateUIMi
 
 local second = addon.EditMode.Register({
     id = "second", title = "Second widget", create = CreateFrame,
-    anchorDefault = function(frame) frame:SetPoint("CENTER", UIParent, "CENTER", 20, 20) end,
+    anchorDefault = function(frame, scale) frame:SetPoint("CENTER", UIParent, "CENTER", 20 / scale, 20 / scale) end,
     onEditModeChanged = function(active, control)
         if active then control.GetFrame():Show() else control.GetFrame():Hide() end
     end,
@@ -172,7 +186,9 @@ local widget = second.GetFrame()
 assert(widget.shown and widget.mouse)
 widget:OnMouseUp("RightButton")
 menu.Scale["150%"]()
+assertVisualCenter(widget, 520, 320, "scaling an element at its default anchor keeps its visual center")
 menu["Center on screen"]()
+assertVisualCenter(widget, 500, 300)
 assert(positions.second.x == 0 and positions.second.y == 0 and widget.scale == 1.5
     and not saved.x and indicator.scale == 1.25, "registered elements use independent placements")
 callbacks["EditMode.Exit"]()
