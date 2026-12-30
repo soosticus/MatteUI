@@ -6,6 +6,7 @@
 ## SavedVariables: SlateUIDB
 ## OptionalDeps: LayerSwap
 
+Fonts.lua
 MinimapButtons.lua
 Gossip.lua
 LayerSwap.lua

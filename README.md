@@ -18,6 +18,8 @@ Edits in this workspace are immediately available through the link; use `/reload
 
 Open **Settings → AddOns → SlateUI**, or use `/slate`, to choose a theme, customize its colors, and set the minimap size from 120 to 360 UI units. The displayed map is limited to the available screen space without changing the saved size. Enable **Standard layout** (or use `/slate layout`) to position the Blizzard minimap, action bars, and stance/aura and pet bars. By default, the left side holds Action Bar 1, Action Bar 2, then the stance/aura and pet bars (bottom to top), and the right side holds Action Bars 3, 4 and 5. A character with both stance and pet bars gets the pet bar above the stance bar. Change the order with the eight row dropdowns in settings; choosing a bar that is already placed swaps the two rows. Bars not assigned to a row, including Action Bar 6 by default, are left where Blizzard's Edit Mode puts them. Minimap size changes apply immediately while the layout is enabled, or after combat if necessary. Enable any additional bars you want to see in Blizzard's action-bar settings.
 
+**Font** in settings replaces the game's text font and defaults to the bundled Roundex font (Russian, Korean and Chinese clients keep Blizzard's font, which Roundex cannot replace); each choice is drawn in its own font. The list holds WoW's built-in fonts, the bundled Roundex font, and any registered with LibSharedMedia by your installed addons (WoW does not let addons browse font files). Text in Blizzard's UI and in addons that use Blizzard's fonts follows the choice, including addons installed later; addons that load their own font or have their own font setting do not. `/reload` after changing it, and relog for combat numbers and unit names. **Blizzard default** restores the originals. **Font size** scales the same text from 80% to 140%, with any font including the default; large sizes can crowd fixed-size windows. Roundex covers Latin characters only, so other alphabets (such as Cyrillic or Chinese names) will not display with it.
+
 The layout is opt-in because it moves Blizzard frames and reapplies on login or display-size changes. Disabling **Standard layout** cancels pending changes and stops reapplying it; it does not restore prior positions. Earlier versions moved and undocked the first two Blizzard chat windows; WoW saved those positions, so restore them manually if you use Blizzard chat.
 
 With the standard layout enabled, a title bar joined to the top of the minimap holds the tracking button, zone name, mail icon (only when you have mail), clock and calendar button. They remain Blizzard's own controls, so clicks and tooltips work as usual. Long zone names are truncated on small minimaps; hover for the full name. The addon compartment button and instance difficulty flag move inside the map's left corners, and the day/night indicator is hidden.
@@ -38,8 +40,10 @@ Matte surfaces cover the bottom area, action-button borders, tooltips, common fr
 
 ## Validation
 
-Run `luac -p` on each Lua file in `SlateUI`, `lua tests/minimap_buttons_test.lua`, `lua tests/gossip_test.lua`, `lua tests/layerswap_test.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
+Run `luac -p` on each Lua file in `SlateUI`, `lua tests/minimap_buttons_test.lua`, `lua tests/gossip_test.lua`, `lua tests/layerswap_test.lua`, `lua tests/fonts_test.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
 
 ## License
 
 Released under the [MIT License](LICENSE).
+
+The bundled [Roundex](https://www.fontspace.com/roundex-font-f173256) font by eko bimantara is **not** covered by the MIT License. It is included unmodified under [the designer's terms](SlateUI/Media/Fonts/Roundex-LICENSE.txt): free for personal and commercial use, but it may not be sold, modified, or used to make another font.

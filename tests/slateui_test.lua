@@ -115,6 +115,7 @@ function Settings.CreateCheckbox(category, setting) setting.control = "checkbox"
 function Settings.CreateColorSwatch(category, setting) setting.control = "swatch" end
 function Settings.CreateDropdown(category, setting, options)
     setting.control, setting.options = "dropdown", options
+    return {}
 end
 function Settings.CreateSlider(category, setting, options)
     setting.control, setting.options = "slider", options
@@ -140,6 +141,10 @@ end
 
 local chunk = assert(loadfile("SlateUI/SlateUI.lua"))
 local addon = {}
+function GetLocale() return "enUS" end
+function GetFonts() return {} end
+function CreateFont() return { SetFont = function() return true end } end
+assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)

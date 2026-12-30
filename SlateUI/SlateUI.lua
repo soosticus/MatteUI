@@ -381,6 +381,7 @@ local function createSettings()
         colorSettings[#colorSettings + 1] = setting
         Settings.CreateColorSwatch(category, setting)
     end
+    addon.Fonts.RegisterSettings(category)
 
     local slotSettings = {}
     local function barChoices()
@@ -452,12 +453,16 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         addon.ButtonDrawer.Initialize()
         addon.Gossip.Initialize()
         addon.LayerSwap.Initialize()
+        addon.Fonts.Initialize()
         settingsCategory = createSettings()
+        addon.Fonts.Apply()
         skinFrames()
     elseif SlateUIDB and settingsCategory and event == "ADDON_LOADED" then
+        addon.Fonts.Apply()
         if not InCombatLockdown() then skinFrames() end
         if name == "Blizzard_TimeManager" then addon.MinimapHeader.Refresh() end
     elseif SlateUIDB and settingsCategory and event == "PLAYER_ENTERING_WORLD" then
+        addon.Fonts.Apply()
         if not InCombatLockdown() then skinFrames() end
         if SlateUIDB.layout then applyLayout() end
     elseif SlateUIDB and settingsCategory and (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") then
