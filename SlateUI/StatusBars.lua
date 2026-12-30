@@ -7,7 +7,8 @@ local flat = "Interface\\Buttons\\WHITE8X8"
 local petLineHeight = 3
 local renownColor = { 0.31, 0.55, 0.85 }
 local questColor = { 1, 0.82, 0.3, 0.6 }
-local containers, bars, petLines, questRegions = {}, {}, {}, {}
+local separator = "  |cff808080\194\183|r  "
+local containers, bars, petLines, questRegions, experienceBars = {}, {}, {}, {}, {}
 local events
 
 local function fillColor(bar)
@@ -104,9 +105,45 @@ local function updateQuestRegions()
     end
 end
 
+local function number(value)
+    return BreakUpLargeNumbers and BreakUpLargeNumbers(value) or tostring(value)
+end
+
+local function percent(value, maximum)
+    return ("%d%%"):format(math.floor(value / maximum * 100 + 0.5))
+end
+
+-- Everything the experience tooltip offers, condensed into the bar's hover text.
+local function experienceSummary()
+    local current, maximum = UnitXP("player"), UnitXPMax("player")
+    if maximum <= 0 then return "" end
+    local parts = { ("%s / %s XP (%s)"):format(number(current), number(maximum), percent(current, maximum)) }
+    local rested = GetXPExhaustion()
+    if rested and rested > 0 then
+        local _, _, multiplier = GetRestState()
+        parts[#parts + 1] = ("Rested %s (%s)"):format(number(rested), percent(rested, maximum))
+        if multiplier and multiplier ~= 1 then parts[#parts] = parts[#parts] .. (" x%g"):format(multiplier) end
+    end
+    local reward = completedQuestXP()
+    if reward > 0 then
+        local r, g, b = unpack(questColor)
+        parts[#parts + 1] = ("|cff%02x%02x%02xQuests %s (%s)|r"):format(r * 255, g * 255, b * 255,
+            number(reward), percent(reward, maximum))
+    end
+    local petCurrent, petMaximum = petExperience()
+    if petCurrent then
+        parts[#parts + 1] = ("Pet %s / %s (%s)"):format(number(petCurrent), number(petMaximum),
+            percent(petCurrent, petMaximum))
+    end
+    return table.concat(parts, separator)
+end
+
 local function updateExperienceExtras()
     updatePetLines()
     updateQuestRegions()
+    for _, bar in ipairs(experienceBars) do
+        if bar.textLocked then bar:UpdateCurrentText() end
+    end
 end
 
 local function registerEvents()
@@ -150,18 +187,13 @@ end
 local function addExperienceExtras(bar)
     addQuestRegion(bar)
     addPetLine(bar)
-    bar:HookScript("OnEnter", function()
-        if not GameTooltip:IsShown() then return end
-        local reward = completedQuestXP()
-        if reward > 0 then
-            GameTooltip:AddLine(("Completed quests: %d XP"):format(reward), unpack(questColor, 1, 3))
-        end
-        local current, maximum = petExperience()
-        if current then
-            GameTooltip:AddLine(("Pet experience: %d / %d"):format(current, maximum), 1, 1, 1)
-        end
-        GameTooltip:Show()
+    experienceBars[#experienceBars + 1] = bar
+    hooksecurefunc(bar, "UpdateCurrentText", function()
+        if bar.textLocked then bar:SetBarText(experienceSummary()) end
     end)
+    -- The hover text replaces Blizzard's tooltip; the rested marker keeps its own.
+    bar:HookScript("OnEnter", function() GameTooltip:Hide() end)
+    bar:HookScript("OnLeave", function() bar:UpdateCurrentText() end)
     registerEvents()
 end
 

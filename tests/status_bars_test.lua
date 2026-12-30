@@ -24,9 +24,11 @@ local function region()
     return object
 end
 
-local tooltipLines = {}
-GameTooltip = { IsShown = function() return true end, Show = function() end,
-    AddLine = function(_, text) tooltipLines[#tooltipLines + 1] = text end }
+local tooltipShown = false
+GameTooltip = { Hide = function() tooltipShown = false end }
+local rested = 300
+function GetXPExhaustion() return rested end
+function GetRestState() return 1, "Rested", 2 end
 local pet, petXP, petMax = true, 300, 1200
 function UnitExists(unit) return unit == "pet" and pet end
 function GetPetExperience() return petXP, petMax end
@@ -91,6 +93,18 @@ local function trackingBar()
 end
 
 local experience = trackingBar()
+function experience:SetBarText(text) self.text = text end
+function experience:UpdateCurrentText() self:SetBarText(UnitXP() .. " / " .. UnitXPMax()) end
+function experience:OnEnter()
+    self.textLocked = true
+    self:UpdateCurrentText()
+    tooltipShown = true
+    self.scripts.OnEnter()
+end
+function experience:OnLeave()
+    self.textLocked = false
+    self.scripts.OnLeave()
+end
 experience.ExhaustionLevelFillBar = region()
 experience.ExhaustionTick = { Normal = region(), Highlight = region() }
 local reputation = trackingBar()
@@ -150,8 +164,19 @@ assert(reputation.StatusBar.color[1] == 0.31, "renown factions are blue")
 local petLine = assert(experience.SlatePetLine, "the pet line is created")
 assert(petLine.shown and petLine.max == 1200 and petLine.value == 300 and petLine.height == 3)
 assert(math.abs(petLine.color[1] - 0.7) < 1e-9, "the pet line is a lighter accent")
-experience.scripts.OnEnter()
-assert(tooltipLines[1] == "Completed quests: 250 XP" and tooltipLines[2] == "Pet experience: 300 / 1200")
+experience:OnEnter()
+local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local middot = "  \194\183  "
+assert(plain(experience.text) == "400 / 1000 XP (40%)" .. middot .. "Rested 300 (30%) x2" .. middot
+    .. "Quests 250 (25%)" .. middot .. "Pet 300 / 1200 (25%)", plain(experience.text))
+assert(not tooltipShown, "the hover line replaces the tooltip")
+rested, quests[1].complete = nil, false
+events.handler()
+assert(plain(experience.text) == "400 / 1000 XP (40%)" .. middot .. "Pet 300 / 1200 (25%)",
+    "the line refreshes while hovering and drops empty parts")
+quests[1].complete = true
+experience:OnLeave()
+assert(experience.text == "400 / 1000", "leaving restores Blizzard's text")
 petXP = 900
 events.handler()
 assert(petLine.value == 900)
