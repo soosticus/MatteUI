@@ -9,12 +9,14 @@ local styled = {}     -- texture -> style, for repainting and re-applying after 
 local hooked = {}
 local walked = {}
 local insets = {}
+local lines = {}      -- texture -> thin line drawn in its place
 local closeButtons = {}
 local iconButtons = {}
 local scrollBoxes = {}
 
 -- First matching pattern wins. Atlas names are compared in lower case.
 -- hide: drop the art. fill: flat palette color. ring: rounded palette outline.
+-- hline/vline: drop the art and draw a thin palette line through its middle.
 local rules = {
     { "^redbutton%-highlight", "fill", "accent", 0.25 },
     { "^redbutton%-exit", "hide" },
@@ -29,7 +31,7 @@ local rules = {
     { "^ui%-character%-info%-outfitcard", "fill", "border", 0.12 },
     { "^ui%-character%-info%-.*bg", "hide" },
     { "^ui%-character%-info%-gearslot", "hide" },
-    { "^ui%-character%-info%-scrollline", "hide" },
+    { "^ui%-character%-info%-scrollline", "hline", "border" },
     { "^common%-sidetab%-selected", "ring", "accent" },
     { "^common%-sidetab%-hover", "fill", "accent", 0.18 },
     { "^common%-sidetab$", "fill", "background", 0.97 },
@@ -39,8 +41,9 @@ local rules = {
     { "^common%-button%-tertiary%-hover", "fill", "accent", 0.25 },
     { "^common%-button%-tertiary%-disabled", "fill", "background", 0.5 },
     { "^common%-button%-tertiary", "fill", "border", 0.3 },
-    { "^common%-insideframe", "hide" },
-    { "^common%-framedivider", "hide" },
+    { "^common%-insideframe", "ring", "border" },
+    { "^common%-framedivider", "vline", "border" },
+    { "^_?ui%-frame%-innertoptile", "hline", "border" },
     { "^_?ui%-frame%-", "hide" },
     { "^_?uiframe", "hide" },
     { "^minimal%-scrollbar%-.*thumb", "fill", "border", 0.9 },
@@ -58,18 +61,58 @@ local function classify(atlas)
     end
 end
 
+local function isLine(rule) return rule[2] == "hline" or rule[2] == "vline" end
+
 local function paintTexture(texture, rule)
     local r, g, b = addon.GetPaletteColor(rule[3])
-    if rule[2] == "fill" then
+    if isLine(rule) then
+        if lines[texture] then lines[texture]:SetColorTexture(r, g, b, 0.65) end
+    elseif rule[2] == "fill" then
         texture:SetColorTexture(r, g, b, rule[4])
     else
         texture:SetVertexColor(r, g, b, 1)
     end
 end
 
+local function setThickness(line, vertical)
+    local setter = vertical and "SetWidth" or "SetHeight"
+    if PixelUtil and PixelUtil[setter] then PixelUtil[setter](line, 1) else line[setter](line, 1) end
+end
+
+local function lineFor(texture, vertical)
+    local line = lines[texture]
+    if not line then
+        local parent = texture:GetParent()
+        line = parent:CreateTexture(nil, "OVERLAY", nil, 6)
+        lines[texture] = line
+        -- The line follows the original's visibility; the original itself stays transparent.
+        if hooksecurefunc then
+            hooksecurefunc(texture, "Show", function() line:Show() end)
+            hooksecurefunc(texture, "Hide", function() line:Hide() end)
+            hooksecurefunc(texture, "SetShown", function(_, shown) line:SetShown(shown) end)
+        end
+        if texture.IsShown then line:SetShown(texture:IsShown()) end
+    end
+    line:ClearAllPoints()
+    if vertical then
+        line:SetPoint("TOP", texture, "TOP")
+        line:SetPoint("BOTTOM", texture, "BOTTOM")
+    else
+        line:SetPoint("LEFT", texture, "LEFT")
+        line:SetPoint("RIGHT", texture, "RIGHT")
+    end
+    setThickness(line, vertical)
+    return line
+end
+
 local function apply(texture, rule)
     styled[texture] = rule
-    if rule[2] == "hide" then
+    if lines[texture] and not isLine(rule) then lines[texture]:SetAlpha(0) end
+    if isLine(rule) then
+        texture:SetAlpha(0)
+        lineFor(texture, rule[2] == "vline"):SetAlpha(1)
+        paintTexture(texture, rule)
+    elseif rule[2] == "hide" then
         texture:SetAlpha(0)
     elseif rule[2] == "ring" then
         texture:SetTexture(addon.Media .. "ring")
@@ -93,6 +136,7 @@ local function styleTexture(texture)
                 apply(self, next)
             elseif styled[self] then
                 styled[self] = nil
+                if lines[self] then lines[self]:SetAlpha(0) end
                 self:SetAlpha(1)
                 self:SetVertexColor(1, 1, 1, 1)
             end
@@ -103,14 +147,22 @@ end
 -- Race backdrops behind character models; Blizzard only retextures and re-alphas these, never shows them.
 local modelBackdrops = { "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay" }
 
-local function hideKeyed(frame)
+local function hideKeyed(frame, depth)
     if frame.BackgroundTopLeft and frame.BackgroundBotRight then
         for _, key in ipairs(modelBackdrops) do
             local texture = frame[key]
             if texture and texture.Hide then texture:Hide() end
         end
     end
-    if frame.NineSlice and frame.NineSlice.SetAlpha then frame.NineSlice:SetAlpha(0) end
+    if frame.NineSlice and frame.NineSlice.SetAlpha then
+        frame.NineSlice:SetAlpha(0)
+        -- Nested panels (insets, list panes) get a thin outline where their border was;
+        -- the window itself already has one.
+        if depth > 0 and frame.CreateTexture and not insets[frame] then
+            insets[frame] = true
+            addon.Border(frame)
+        end
+    end
     if frame.Bg and frame.Bg.SetAlpha then frame.Bg:SetAlpha(0) end
     if frame.TopTileStreaks then frame.TopTileStreaks:SetAlpha(0) end
     if frame.PortraitContainer then frame.PortraitContainer:SetAlpha(0) end
@@ -123,11 +175,6 @@ local function hideKeyed(frame)
         local glyph = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         glyph:SetPoint("CENTER", 0, 1)
         glyph:SetText("x")
-    end
-    local inset = frame.Inset
-    if inset and inset.CreateTexture and not insets[inset] then
-        insets[inset] = true
-        addon.Border(inset)
     end
 end
 
@@ -143,7 +190,7 @@ end
 
 walk = function(frame, depth)
     if depth > 12 or (frame.IsForbidden and frame:IsForbidden()) then return end
-    hideKeyed(frame)
+    hideKeyed(frame, depth)
     -- Item slots (equipment, bags) match the action buttons.
     if frame.IconBorder and (frame.icon or frame.Icon) and not iconButtons[frame] then
         iconButtons[frame] = true

@@ -20,6 +20,14 @@ local function texture(atlas)
     function t:SetTexture(file) self.atlas, self.file = nil, file end
     function t:SetTextureSliceMargins() end
     function t:Hide() self.shown = false end
+    function t:Show() self.shown = true end
+    function t:SetShown(shown) self.shown = shown end
+    function t:IsShown() return self.shown end
+    function t:GetParent() return self.parent end
+    function t:ClearAllPoints() self.points = {} end
+    function t:SetPoint(point, relative) self.points[#self.points + 1] = { point, relative } end
+    function t:SetWidth(w) self.width = w end
+    function t:SetHeight(h) self.height = h end
     return t
 end
 
@@ -27,7 +35,12 @@ local function frame(regions, children)
     local f = { regions = regions or {}, children = children or {}, scripts = {} }
     function f:GetRegions() return unpack(self.regions) end
     function f:GetChildren() return unpack(self.children) end
-    function f:CreateTexture() return texture() end
+    function f:CreateTexture()
+        local t = texture()
+        t.parent = self
+        self.created, self.last = (self.created or 0) + 1, t
+        return t
+    end
     function f:CreateFontString()
         local text = texture()
         function text:SetPoint() end
@@ -78,7 +91,11 @@ slot.IconBorder, slot.icon = texture(), icon
 local model = frame()
 model.BackgroundTopLeft, model.BackgroundBotRight, model.BackgroundOverlay = texture(), texture(), texture()
 local inset = frame()
-local window = frame({ bg, title }, { frame({ selected }), scrollBox, slot, model, inset })
+inset.NineSlice = frame()
+local insideBorder, divider = texture("common-insideframe"), texture("common-framedivider")
+local pane = frame({ insideBorder, divider })
+divider.parent = pane
+local window = frame({ bg, title }, { frame({ selected }), scrollBox, slot, model, inset, pane })
 local close = frame()
 local closeArt = texture("RedButton-Exit")
 function close:GetNormalTexture() return closeArt end
@@ -102,7 +119,17 @@ assert(window.NineSlice.alpha == 0 and window.Bg.alpha == 0 and window.PortraitC
 assert(window.CloseButton.glyph.text == "x" and closeArt.alpha == 0, "close button keeps a visible glyph")
 W.Skin(dialog)
 assert(not oldClose.glyph, "close buttons with other art are left alone")
-assert(#borders == 1 and borders[1] == inset, "insets get an outline")
+assert(#borders == 1 and borders[1] == inset, "nested panels get an outline, the window does not")
+assert(inset.NineSlice.alpha == 0)
+assert(insideBorder.file == "media\\ring" and insideBorder.vertex[1] == 0.2, "inner pane borders become thin outlines")
+assert(divider.alpha == 0 and pane.created == 1, "dividers are replaced by a line")
+local line = pane.last
+assert(line.width == 1 and line.points[1][1] == "TOP" and line.points[2][2] == divider, "a 1px vertical line")
+assert(line.color[1] == 0.2 and line.color[4] == 0.65, "lines use the border color")
+divider:Hide()
+assert(not line.shown, "lines follow the divider's visibility")
+divider:Show()
+assert(line.shown)
 assert(#iconButtons == 1 and iconButtons[1][1] == slot and iconButtons[1][2] == icon, "item slots match action buttons")
 assert(not model.BackgroundTopLeft.shown and not model.BackgroundOverlay.shown, "race backdrop hidden")
 
@@ -119,16 +146,19 @@ bg:SetAlpha(1)
 bg:SetAtlas("UI-Character-Info-General-BG")
 assert(bg.alpha == 0)
 
-palette.accent = { 0.3, 0.6, 0.9 }
+palette.accent, palette.border = { 0.3, 0.6, 0.9 }, { 0.5, 0.5, 0.5 }
 W.Paint()
 assert(selected.vertex[1] == 0.3, "theme changes repaint")
+assert(line.color[1] == 0.5 and insideBorder.vertex[1] == 0.5, "outlines and lines repaint")
+divider:SetAtlas("SomeIcon")
+assert(line.alpha == 0 and divider.alpha == 1, "unknown art restores the original and drops the line")
 
 -- Rewalking on show is idempotent and catches new textures.
-local late = texture("common-insideframe")
+local late = texture("UI-Character-Info-Stat-StoneBG3")
 window.regions[#window.regions + 1] = late
 local hookCount = #hooks
 window.scripts.OnShow(window)
 assert(late.alpha == 0, "textures added later are skinned on show")
 assert(#hooks == hookCount + 1, "existing textures are not hooked twice")
-assert(#iconButtons == 1 and #borders == 1)
+assert(#iconButtons == 1 and #borders == 1, "outlines are added once")
 io.write("Window skin checks passed\n")
