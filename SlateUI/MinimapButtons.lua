@@ -112,7 +112,7 @@ local function isLauncher(button)
     if not button:IsObjectType("Button") or not isMinimapParent(button:GetParent()) then return false end
     if button.IsProtected and button:IsProtected() then return false end
     local name = button:GetName()
-    if not name or button == toggle then return false end
+    if not name or button == toggle or name == "ExpansionLandingPageMinimapButton" then return false end
     local lower = name:lower()
     return name:match("^LibDBIcon10_") ~= nil
         or lower:match("minimapbutton$") ~= nil
@@ -369,8 +369,12 @@ local function refresh()
         deferred = true
         return
     end
-    if Minimap then
-        for _, child in ipairs({ Minimap:GetChildren() }) do collect(child) end
+    for _, parent in pairs({
+        minimap = Minimap,
+        backdrop = MinimapBackdrop,
+        container = MinimapCluster and MinimapCluster.MinimapContainer,
+    }) do
+        for _, child in ipairs({ parent:GetChildren() }) do collect(child) end
     end
     if LibStub then
         local library = LibStub("LibDBIcon-1.0", true)

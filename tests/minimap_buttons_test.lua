@@ -130,6 +130,9 @@ local handler = function() end
 first:SetScript("OnClick", handler)
 first:SetScript("OnEnter", handler)
 local standalone = makeIcon("SimpleCampMinimapButton")
+local backdropButton = makeIcon("BackdropMinimapButton", MinimapBackdrop)
+local containerButton = makeIcon("ContainerMinimapButton", MinimapCluster.MinimapContainer)
+local blizzardButton = makeIcon("ExpansionLandingPageMinimapButton", MinimapBackdrop)
 standalone.showOnMouseover = true
 standalone:SetAlpha(0)
 standalone.fadeOut = {
@@ -160,6 +163,8 @@ assert(SlateUIDB.collectButtons and settings.SLATEUI_COLLECT_BUTTONS.checkbox)
 local panel, toggle = SlateUIMinimapDrawer, SlateUIMinimapDrawerToggle
 assert(panel and toggle and not panel:IsShown() and toggle:IsShown())
 assert(first:GetParent():GetParent() == panel and standalone:GetParent():GetParent() == panel)
+assert(backdropButton:GetParent():GetParent() == panel and containerButton:GetParent():GetParent() == panel,
+    "standalone buttons on all supported minimap parents must be collected")
 assert(first:GetParent().clipsChildren, "oversized launcher artwork must be clipped to its slot")
 assert(first.border:GetAlpha() == 0 and first.background:GetAlpha() == 0)
 assert(first.icon:GetWidth() == 26 and first.icon:GetHeight() == 26)
@@ -172,6 +177,10 @@ assert(standalone.fadeOut.stopped and standalone:GetAlpha() == 1)
 assert(first.scripts.OnClick == handler and first.scripts.OnEnter == handler)
 assert(not hidden:IsShown(), "collecting must not show buttons hidden by their addon")
 assert(protected:GetParent() == Minimap and pin:GetParent() == Minimap and ownedElsewhere:GetParent() == otherParent)
+assert(blizzardButton:GetParent() == MinimapBackdrop, "Blizzard's expansion button must remain on the minimap")
+local lateButton = makeIcon("LateMinimapButton", MinimapBackdrop)
+timers[#timers].callback()
+assert(lateButton:GetParent():GetParent() == panel, "buttons added later must also be discovered")
 toggle.scripts.OnEnter(toggle)
 assert(panel:IsShown(), "hovering the toggle opens the drawer")
 local function elapse(seconds) panel.scripts.OnUpdate(panel, seconds) end
@@ -267,6 +276,10 @@ eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
 local point, relative, relativePoint, x, y = first:GetPoint(1)
 assert(first:GetParent() == Minimap and point == "BOTTOM" and relative == Minimap
     and relativePoint == "BOTTOM" and x == 42 and y == 11)
+assert(backdropButton:GetParent() == MinimapBackdrop
+    and containerButton:GetParent() == MinimapCluster.MinimapContainer
+    and lateButton:GetParent() == MinimapBackdrop,
+    "disabling collection restores each button to its original parent")
 assert(first:GetScale() == 0.9 and first:GetFrameStrata() == "MEDIUM" and first:GetFrameLevel() == 7)
 local restoredPoint, restoredRelative, restoredRelativePoint, restoredX, restoredY = first.icon:GetPoint(1)
 assert(first.icon:GetWidth() == 19 and first.icon:GetHeight() == 20 and restoredPoint == "TOPLEFT"
@@ -289,6 +302,9 @@ assert(first.border:GetAlpha() == 0 and first.icon:GetWidth() == 26)
 local bar = SlateUIMinimapButtonBar
 assert(toggle:GetParent() == bar)
 for i = 1, 20 do icons["Extra" .. i]:Hide() end
+backdropButton:Hide()
+containerButton:Hide()
+lateButton:Hide()
 local alpha, bravo, charlie = makeIcon("LibDBIcon10_alpha"), makeIcon("BravoMinimapButton"), makeIcon("LibDBIcon10_Charlie")
 icons.alpha, icons.Charlie = alpha, charlie
 Minimap:SetSize(74, 74) -- room for two icons and the drawer button
