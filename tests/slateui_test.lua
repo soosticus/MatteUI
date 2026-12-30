@@ -179,6 +179,7 @@ assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/MinimapHeader.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
 C_TradeSkillUI = { CraftRecipe = function() end, CraftEnchant = function() end, hooks = {} }
+EventRegistry = { RegisterCallback = function() end }
 methods.RegisterUnitEvent = methods.RegisterEvent
 
 GameTimeFrame = CreateFrame("Button")
@@ -475,9 +476,12 @@ local function nameEntry(button, name)
     profileButtons[button]()
     profileDialog.callback(name)
 end
+addon.SetBatchCraftPosition(30, 50)
 nameEntry("New layout profile", " Shared ")
 local firstCharacter = SlateUICharacterDB
 assert(firstCharacter.layout == "Shared" and #setting("LAYOUT_PROFILE").options() == 2)
+assert(addon.GetBatchCraftPosition() == 30, "layout copies include the batch indicator position")
+addon.SetBatchCraftPosition(75, 50)
 assert(setting("BORDER"):GetValue() == "ff334d66" and setting("MINIMAP_SIZE"):GetValue() == 360,
     "copies start with the source profile's layout and colors")
 setting("MINIMAP_SIZE"):SetValue(160)
@@ -507,6 +511,7 @@ assert(not hasTheme("custom:Night") and setting("THEME"):GetValue() == "modified
     and setting("BACKGROUND"):GetValue() == "ff334d66", "deleting a preset keeps applied colors")
 
 setting("LAYOUT_PROFILE"):SetValue("Default")
+assert(addon.GetBatchCraftPosition() == 30, "switching layouts restores that profile's batch indicator position")
 assert(setting("MINIMAP_SIZE"):GetValue() == 360 and slots() == "1,2,9,0,3,4,5,0"
     and not panelFrame.shown and setting("BACKGROUND"):GetValue() == "ff334d66",
     "switching profiles while unmatched leaves the character palette alone")
@@ -518,6 +523,7 @@ event("ADDON_LOADED", "SlateUI")
 assert(setting("LAYOUT_PROFILE"):GetValue() == "Shared" and setting("MINIMAP_SIZE"):GetValue() == 160
     and setting("MATCH_PROFILE_THEME"):GetValue() and setting("THEME"):GetValue() == "class:MAGE",
     "two characters share a layout while retaining independent color selections")
+assert(addon.GetBatchCraftPosition() == 75, "characters sharing a layout also share the indicator position")
 setting("MINIMAP_SIZE"):SetValue(170)
 SlateUICharacterDB = firstCharacter
 event("ADDON_LOADED", "SlateUI")

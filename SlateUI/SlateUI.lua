@@ -354,13 +354,25 @@ end
 local function copyLayout(source, defaultPalette)
     local size = source.minimapSize
     if type(size) ~= "number" or size ~= size then size = 200 end
+    local x, y = source.batchCraftX, source.batchCraftY
+    local hasPosition = type(x) == "number" and type(y) == "number" and math.abs(x) < math.huge and math.abs(y) < math.huge
     return {
         -- false is an explicit "Off"; true was saved by the earlier checkbox.
         layout = source.layout ~= false and "standard",
         minimapSize = math.max(120, math.min(360, size)),
         barSlots = { unpack(validSlots(source.barSlots) and source.barSlots or defaultSlots, 1, #defaultSlots) },
         palette = copyPalette(type(source.palette) == "table" and source.palette or defaultPalette or themes[1]),
+        batchCraftX = hasPosition and x or nil,
+        batchCraftY = hasPosition and y or nil,
     }
+end
+
+function addon.GetBatchCraftPosition()
+    return layoutProfile.batchCraftX, layoutProfile.batchCraftY
+end
+
+function addon.SetBatchCraftPosition(x, y)
+    layoutProfile.batchCraftX, layoutProfile.batchCraftY = x, y
 end
 
 local function updateActivePalette()
@@ -595,6 +607,7 @@ local function applyLayoutMode()
         pendingLayout = false
         print("|cff80c9a0SlateUI:|r Layout turned off. /reload to return the frames to Blizzard's positions.")
     end
+    addon.RefreshBatchCraftPosition()
 end
 
 local function sortedKeys(entries)

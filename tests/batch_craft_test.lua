@@ -1,19 +1,26 @@
-local frames, hooks = {}, {}
+local frames, hooks, callbacks = {}, {}, {}
 local time, startMs, endMs, tradeskill = 10, 10000, 12000, true
 
 function GetTime() return time end
 function UnitCastingInfo() return nil, nil, nil, startMs, endMs, tradeskill end
 function hooksecurefunc(_, name, callback) hooks[name] = callback end
 UIParent, C_TradeSkillUI, SlateUIMinimapHeader = {}, {}, {}
+function UIParent:GetCenter() return 500, 300 end
+EventRegistry = { RegisterCallback = function(_, event, handler) callbacks[event] = handler end }
 
 local label, marks = nil, {}
 local function noOp() end
 function CreateFrame()
     local frame = {
         SetSize = noOp, SetFrameStrata = noOp, RegisterEvent = noOp, RegisterUnitEvent = noOp,
-        ClearAllPoints = noOp, SetPoint = function(self, _, target) self.anchor = target end,
+        ClearAllPoints = noOp, SetPoint = function(self, _, target, _, x, y) self.anchor, self.x, self.y = target, x, y end,
         SetScript = function(self, event, callback) self[event] = callback end,
         Show = function(self) self.shown = true end, Hide = function(self) self.shown = false end,
+        SetMovable = noOp, SetClampedToScreen = noOp, RegisterForDrag = noOp,
+        EnableMouse = function(self, enabled) self.mouse = enabled end,
+        StartMoving = function(self) self.moving = true end,
+        StopMovingOrSizing = function(self) self.moving = false end,
+        GetCenter = function(self) return self.centerX, self.centerY end,
         SetStatusBarTexture = noOp, SetStatusBarColor = noOp,
         SetMinMaxValues = function(self, _, max) self.max = max end,
         SetValue = function(self, value) self.value = value end,
@@ -27,14 +34,18 @@ function CreateFrame()
             return mark
         end,
         CreateFontString = function()
-            return { SetPoint = noOp, SetFormattedText = function(_, ...) label = string.format(...) end }
+            return { SetPoint = noOp, SetFormattedText = function(_, ...) label = string.format(...) end,
+                SetText = function(_, value) label = value end }
         end,
     }
     frames[#frames + 1] = frame
     return frame
 end
 
+local savedX, savedY
 local addon = { Surface = noOp, Paint = noOp, IsLayoutEnabled = function() return true end,
+    GetBatchCraftPosition = function() return savedX, savedY end,
+    SetBatchCraftPosition = function(x, y) savedX, savedY = x, y end,
     GetAccentColor = function() return 0.4, 0.8, 0.6 end }
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
 addon.InitializeBatchCraft()
@@ -82,4 +93,22 @@ hooks.CraftRecipe(42, 2)
 cast("START", "interrupted")
 cast("INTERRUPTED", "interrupted")
 assert(not indicator.shown)
+
+callbacks["EditMode.Enter"]()
+assert(indicator.shown and indicator.mouse and label == "Batch crafting (drag to move)")
+indicator:OnDragStart()
+assert(indicator.moving)
+indicator.centerX, indicator.centerY = 560, 340
+indicator:OnDragStop()
+assert(not indicator.moving and savedX == 60 and savedY == 40)
+callbacks["EditMode.Exit"]()
+assert(not indicator.shown and not indicator.mouse)
+hooks.CraftRecipe(42, 2)
+cast("START", "after-edit")
+assert(indicator.shown and indicator.anchor == UIParent and indicator.x == 60 and indicator.y == 40)
+callbacks["EditMode.Enter"]()
+indicator:OnMouseUp("RightButton")
+callbacks["EditMode.Exit"]()
+assert(indicator.shown and not indicator.mouse and indicator.anchor == SlateUIMinimapHeader
+    and not savedX and not savedY, "reset returns to the automatic anchor and exiting preserves an active batch")
 print("Batch crafting indicator checks passed")

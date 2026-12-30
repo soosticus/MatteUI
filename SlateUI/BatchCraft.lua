@@ -3,11 +3,7 @@ local _, addon = ...
 local width, padding = 250, 4
 local batch, indicator, progress, text
 local ticks, tickCount = {}, nil
-
-local function stop()
-    batch = nil
-    if indicator then indicator:Hide() end
-end
+local editing, dragging = false, false
 
 local function formatTime(seconds)
     local rounded = math.ceil(seconds)
@@ -15,6 +11,7 @@ local function formatTime(seconds)
 end
 
 local function update()
+    if not batch or not batch.started then return end
     local now = GetTime()
     local remaining = (batch.count - batch.completed) * batch.duration
     local fraction = 0
@@ -52,11 +49,49 @@ local function setMilestones(count)
     for i = index + 1, #ticks do ticks[i]:Hide() end
 end
 
+function addon.RefreshBatchCraftPosition()
+    if not indicator or dragging then return end
+    local x, y = addon.GetBatchCraftPosition()
+    local header = addon.IsLayoutEnabled() and SlateUIMinimapHeader
+    indicator:ClearAllPoints()
+    if x then
+        indicator:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    elseif header then
+        indicator:SetPoint("BOTTOM", header, "TOP", 0, 10)
+    else
+        indicator:SetPoint("CENTER", UIParent, "CENTER", 0, -160)
+    end
+end
+
+local function finishDrag()
+    if not dragging then return end
+    dragging = false
+    indicator:StopMovingOrSizing()
+    local x, y = indicator:GetCenter()
+    local parentX, parentY = UIParent:GetCenter()
+    addon.SetBatchCraftPosition(x - parentX, y - parentY)
+    addon.RefreshBatchCraftPosition()
+end
+
 local function show()
     if not indicator then
         indicator = CreateFrame("Frame", nil, UIParent)
         indicator:SetSize(width, 24)
-        indicator:SetFrameStrata("MEDIUM")
+        indicator:SetMovable(true)
+        indicator:SetClampedToScreen(true)
+        indicator:RegisterForDrag("LeftButton")
+        indicator:SetScript("OnDragStart", function()
+            if not editing then return end
+            dragging = true
+            indicator:StartMoving()
+        end)
+        indicator:SetScript("OnDragStop", finishDrag)
+        indicator:SetScript("OnMouseUp", function(_, button)
+            if editing and not dragging and button == "RightButton" then
+                addon.SetBatchCraftPosition(nil, nil)
+                addon.RefreshBatchCraftPosition()
+            end
+        end)
         addon.Surface(indicator, 0.97)
         progress = CreateFrame("StatusBar", nil, indicator)
         progress:SetPoint("TOPLEFT", indicator, "TOPLEFT", padding, -2)
@@ -67,16 +102,39 @@ local function show()
         indicator:SetScript("OnUpdate", update)
         addon.Paint()
     end
-    local header = addon.IsLayoutEnabled() and SlateUIMinimapHeader
-    indicator:ClearAllPoints()
-    if header then
-        indicator:SetPoint("BOTTOM", header, "TOP", 0, 10)
+    indicator:SetFrameStrata(editing and "HIGH" or "MEDIUM")
+    indicator:EnableMouse(editing)
+    addon.RefreshBatchCraftPosition()
+    if batch and batch.started then
+        setMilestones(batch.count)
+        update()
     else
-        indicator:SetPoint("CENTER", UIParent, "CENTER", 0, -160)
+        setMilestones(5)
+        progress:SetValue(2.5)
+        local r, g, b = addon.GetAccentColor()
+        progress:SetStatusBarColor(r, g, b, 0.35)
+        text:SetText("Batch crafting (drag to move)")
     end
-    setMilestones(batch.count)
-    update()
     indicator:Show()
+end
+
+local function stop()
+    batch = nil
+    if editing then show() elseif indicator then indicator:Hide() end
+end
+
+local function enterEditMode()
+    editing = true
+    show()
+end
+
+local function exitEditMode()
+    if not editing then return end
+    editing = false
+    finishDrag()
+    indicator:SetFrameStrata("MEDIUM")
+    indicator:EnableMouse(false)
+    if not batch or not batch.started then indicator:Hide() end
 end
 
 local function recordCast(guid)
@@ -101,6 +159,8 @@ end
 function addon.InitializeBatchCraft()
     hooksecurefunc(C_TradeSkillUI, "CraftRecipe", trackRequest)
     hooksecurefunc(C_TradeSkillUI, "CraftEnchant", trackRequest)
+    EventRegistry:RegisterCallback("EditMode.Enter", enterEditMode)
+    EventRegistry:RegisterCallback("EditMode.Exit", exitEditMode)
 
     local events = CreateFrame("Frame")
     events:RegisterEvent("UPDATE_TRADESKILL_CAST_STOPPED")
