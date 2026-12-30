@@ -17,4 +17,5 @@ EditMode.lua
 BatchCraft.lua
 CastBar.lua
 StatusBars.lua
+Windows.lua
 SlateUI.lua

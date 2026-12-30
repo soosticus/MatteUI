@@ -182,6 +182,7 @@ assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/CastBar.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/StatusBars.lua"))("SlateUI", addon)
+assert(loadfile("SlateUI/Windows.lua"))("SlateUI", addon)
 C_TradeSkillUI = { CraftRecipe = function() end, CraftEnchant = function() end, hooks = {} }
 EventRegistry = { RegisterCallback = function() end }
 methods.RegisterUnitEvent = methods.RegisterEvent

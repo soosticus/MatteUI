@@ -17,6 +17,7 @@ local layoutProfile, colorProfile
 local barPanel, mapPanel, panelSides, panelScale
 local watchedBars = {}
 local media = "Interface\\AddOns\\SlateUI\\Media\\Textures\\"
+addon.Media = media
 local pendingLayout = false
 local minimapHooked = false
 local windowHooked = false
@@ -85,6 +86,7 @@ local function paint()
     end
     addon.CastBar.Paint()
     addon.StatusBars.Paint()
+    addon.Windows.Paint()
 end
 
 local function roundedTexture(parent, layer, sublevel)
@@ -140,12 +142,26 @@ local windowNames = {
     "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2",
 }
 
+function addon.SkinIconButton(button, icon)
+    -- The fill sits under the icon, so it only shows when the slot is empty.
+    addSurface(button, nil, nil, 0.92)
+    if icon and icon.AddMaskTexture and button.CreateMaskTexture then
+        local mask = button:CreateMaskTexture()
+        mask:SetTexture(media .. "mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(icon)
+        icon:AddMaskTexture(mask)
+    end
+    local normal = button.NormalTexture or (button.GetNormalTexture and button:GetNormalTexture())
+    if normal and normal.SetAlpha then normal:SetAlpha(0) end
+end
+
 local function skinWindow(frame)
     if not frame or skinnedWindows[frame] or not frame.CreateTexture then return end
     skinnedWindows[frame] = true
     addSurface(frame, nil, nil, 0.97)
     if frame.Bg and frame.Bg.SetAlpha then frame.Bg:SetAlpha(0) end
     if frame.NineSlice and frame.NineSlice.SetAlpha then frame.NineSlice:SetAlpha(0) end
+    if not (frame.GetObjectType and frame:GetObjectType() == "GameTooltip") then addon.Windows.Skin(frame) end
 end
 
 local buttonPrefixes = {
@@ -232,18 +248,8 @@ local function skinFrames()
             local button = _G[prefix .. i]
             if button and not skinnedButtons[button] then
                 skinnedButtons[button] = true
-                -- The fill sits under the icon, so it only shows when the slot is empty.
-                addSurface(button, nil, nil, 0.92)
+                addon.SkinIconButton(button, button.icon)
                 hideArt(button.SlotArt, button.SlotBackground)
-                local icon = button.icon
-                if icon and icon.AddMaskTexture and button.CreateMaskTexture then
-                    local mask = button:CreateMaskTexture()
-                    mask:SetTexture(media .. "mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-                    mask:SetAllPoints(icon)
-                    icon:AddMaskTexture(mask)
-                end
-                local normal = button.NormalTexture or (button.GetNormalTexture and button:GetNormalTexture())
-                if normal and normal.SetAlpha then normal:SetAlpha(0) end
             end
         end
     end
