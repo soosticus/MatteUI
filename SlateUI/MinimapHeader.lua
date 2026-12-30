@@ -94,7 +94,7 @@ local function arrange()
 end
 
 function header.Refresh()
-    if not bar or not SlateUIDB.layout or InCombatLockdown() then return end
+    if not bar or not addon.IsLayoutEnabled() or InCombatLockdown() then return end
     arrange()
 end
 

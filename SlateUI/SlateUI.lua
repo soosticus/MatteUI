@@ -13,6 +13,7 @@ local skinnedWindows = {}
 local skinnedButtons = {}
 local settingsCategory
 local layoutSetting
+local layoutProfile, colorProfile
 local barPanel, mapPanel, panelSides, panelScale
 local watchedBars = {}
 local media = "Interface\\AddOns\\SlateUI\\Media\\Textures\\"
@@ -28,21 +29,25 @@ end
 
 local function setTheme(index)
     local theme = themes[index]
-    SlateUIDB.theme = index
-    SlateUIDB.background = copyColor(theme.background)
-    SlateUIDB.border = copyColor(theme.border)
-    SlateUIDB.accent = copyColor(theme.accent)
+    colorProfile.theme = index
+    colorProfile.background = copyColor(theme.background)
+    colorProfile.border = copyColor(theme.border)
+    colorProfile.accent = copyColor(theme.accent)
+end
+
+function addon.IsLayoutEnabled()
+    return layoutProfile ~= nil and layoutProfile.layout ~= false
 end
 
 local function paint()
     for _, surface in ipairs(surfaces) do
-        local bg, border = SlateUIDB.background, SlateUIDB[surface.borderColor or "border"]
+        local bg, border = colorProfile.background, colorProfile[surface.borderColor or "border"]
         if surface.background then
             surface.background:SetVertexColor(bg[1], bg[2], bg[3], surface.opacity)
         end
         surface.ring:SetVertexColor(border[1], border[2], border[3], 1)
     end
-    local border = SlateUIDB.border
+    local border = colorProfile.border
     for _, divider in ipairs(dividers) do
         divider:SetColorTexture(border[1], border[2], border[3], 0.65)
     end
@@ -230,7 +235,7 @@ local function moveFrame(frame, point, relative, relativePoint, x, y)
 end
 
 local function squareMinimap()
-    if not SlateUIDB.layout or not Minimap then return end
+    if not addon.IsLayoutEnabled() or not Minimap then return end
     if InCombatLockdown() then
         pendingLayout = true
         return
@@ -293,10 +298,69 @@ local function validSlots(slots)
     return true
 end
 
+local function copyLayout(source)
+    local size = source.minimapSize
+    if type(size) ~= "number" or size ~= size then size = 200 end
+    return {
+        -- false is an explicit "Off"; true was saved by the earlier checkbox.
+        layout = source.layout ~= false and "standard",
+        minimapSize = math.max(120, math.min(360, size)),
+        barSlots = { unpack(validSlots(source.barSlots) and source.barSlots or defaultSlots, 1, #defaultSlots) },
+    }
+end
+
+local function validColor(color)
+    if type(color) ~= "table" then return false end
+    for channel = 1, 3 do
+        local value = color[channel]
+        if type(value) ~= "number" or not (value >= 0 and value <= 1) then return false end
+    end
+    return true
+end
+
+local function copyPalette(source)
+    local index = source.theme
+    if not themes[index] then index = 1 end
+    local theme = themes[index]
+    return {
+        theme = index,
+        background = copyColor(validColor(source.background) and source.background or theme.background),
+        border = copyColor(validColor(source.border) and source.border or theme.border),
+        accent = copyColor(validColor(source.accent) and source.accent or theme.accent),
+    }
+end
+
+local function loadProfiles(kind, copy)
+    local key = kind .. "Profiles"
+    local profiles = SlateUIDB[key]
+    if type(profiles) ~= "table" then profiles = {} end
+    for name, profile in pairs(profiles) do
+        if type(name) == "string" and name ~= "" and type(profile) == "table" then
+            profiles[name] = copy(profile)
+        else
+            profiles[name] = nil
+        end
+    end
+    if not profiles.Default then profiles.Default = copy(SlateUIDB) end
+    SlateUIDB[key] = profiles
+    local name = SlateUICharacterDB[kind]
+    if type(name) ~= "string" or not profiles[name] then name = "Default" end
+    SlateUICharacterDB[kind] = name
+    return profiles[name]
+end
+
+local function initializeProfiles()
+    SlateUICharacterDB = type(SlateUICharacterDB) == "table" and SlateUICharacterDB or {}
+    layoutProfile = loadProfiles("layout", copyLayout)
+    colorProfile = loadProfiles("color", copyPalette)
+    SlateUIDB.layout, SlateUIDB.minimapSize, SlateUIDB.barSlots = nil, nil, nil
+    SlateUIDB.theme, SlateUIDB.background, SlateUIDB.border, SlateUIDB.accent = nil, nil, nil, nil
+end
+
 local function sideBars(firstSlot)
     local bars = {}
     for slot = firstSlot, firstSlot + 3 do
-        local value = SlateUIDB.barSlots[slot]
+        local value = layoutProfile.barSlots[slot]
         if value == stancePet then
             -- The stance/aura bar takes the lower row only for characters that have one.
             local first, second = "PetActionBar", "StanceBar"
@@ -328,7 +392,7 @@ end
 
 -- The raised center joins the full-width panel without overlapping its translucent fill.
 local function updateBarPanel()
-    if not barPanel or not SlateUIDB.layout then return end
+    if not barPanel or not addon.IsLayoutEnabled() then return end
     local height = 0
     for _, bars in ipairs(panelSides) do
         local top = 0
@@ -394,7 +458,7 @@ local function arrangeBars()
 end
 
 local function restackBars()
-    if not SlateUIDB.layout or not Minimap or not MainActionBar then return end
+    if not addon.IsLayoutEnabled() or not Minimap or not MainActionBar then return end
     if InCombatLockdown() then
         pendingLayout = true
         return
@@ -416,7 +480,7 @@ local function applyLayout()
         return
     end
     local screenWidth = UIParent:GetWidth()
-    local mapSize = math.min(SlateUIDB.minimapSize, math.max(1, (screenWidth - 48) / 2),
+    local mapSize = math.min(layoutProfile.minimapSize, math.max(1, (screenWidth - 48) / 2),
         -- Leaves room above the map for the icon and title bars.
         math.max(1, UIParent:GetHeight() - 56))
 
@@ -443,7 +507,7 @@ local function applyLayout()
     _G.GetMinimapShape = function() return "SQUARE" end
     squareMinimap()
 
-    for _, value in ipairs(SlateUIDB.barSlots) do
+    for _, value in ipairs(layoutProfile.barSlots) do
         if barFrames[value] then configureBar(_G[barFrames[value]]) end
     end
     arrangeBars()
@@ -462,26 +526,97 @@ local function colorHex(color)
         math.floor(color[3] * 255 + 0.5))
 end
 
+local function applyLayoutMode()
+    if addon.IsLayoutEnabled() then
+        applyLayout()
+    else
+        if barPanel then barPanel:Hide() end
+        if mapPanel then mapPanel:Hide() end
+        pendingLayout = false
+        print("|cff80c9a0SlateUI:|r Layout turned off. /reload to return the frames to Blizzard's positions.")
+    end
+end
+
+local function registerProfileControls(category, categoryLayout, kind, label, copy, apply)
+    local profiles = SlateUIDB[kind .. "Profiles"]
+    local setting = Settings.RegisterProxySetting(category, "SLATEUI_" .. kind:upper() .. "_PROFILE",
+        Settings.VarType.String, label, "Default", function() return SlateUICharacterDB[kind] end, function(name)
+            local profile = profiles[name]
+            if not profile then
+                print("|cffff8080SlateUI:|r This profile no longer exists.")
+                return
+            end
+            SlateUICharacterDB[kind] = name
+            apply(profile)
+        end)
+    local tooltip = "Selected for this character. Edits also affect characters using the same profile."
+    if kind == "layout" then
+        tooltip = tooltip .. " If a bar isn't assigned in the new profile, /reload to return it to its Blizzard position."
+    end
+    Settings.CreateDropdown(category, setting, function()
+        local names = {}
+        for name in pairs(profiles) do names[#names + 1] = name end
+        table.sort(names)
+        local choices = Settings.CreateControlTextContainer()
+        for _, name in ipairs(names) do choices:Add(name, name) end
+        return choices:GetData()
+    end, tooltip)
+
+    local function createProfile()
+        local dialog = StaticPopup_Show("GENERIC_INPUT_BOX", nil, nil, {
+            text = "Name the new " .. kind .. " profile:",
+            maxLetters = 32,
+            callback = function(text)
+                local name = text:match("^%s*(.-)%s*$")
+                if name == "" or name:find("[%c|]") then
+                    print("|cffff8080SlateUI:|r Enter a profile name without control characters or vertical bars.")
+                    return
+                end
+                local folded = name:lower()
+                for existing in pairs(profiles) do
+                    if existing:lower() == folded then
+                        print("|cffff8080SlateUI:|r A " .. kind .. " profile with that name already exists.")
+                        return
+                    end
+                end
+                profiles[name] = copy(profiles[SlateUICharacterDB[kind]])
+                setting:SetValue(name)
+            end,
+        })
+        if not dialog then print("|cffff8080SlateUI:|r Couldn't open the profile name dialog.") end
+    end
+    categoryLayout:AddInitializer(CreateSettingsButtonInitializer("New " .. kind .. " profile", "Copy current",
+        createProfile, "Create and select a named copy of this character's " .. kind .. " profile.", true))
+end
+
 local function createSettings()
     local category, categoryLayout = Settings.RegisterVerticalLayoutCategory("SlateUI")
-    local colorSettings = {}
+    local colorSettings, slotSettings = {}, {}
+    local sizeSetting, themeSetting
     local function section(name)
         categoryLayout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
     end
 
+    section("Profiles")
+    registerProfileControls(category, categoryLayout, "layout", "Layout profile", copyLayout, function(profile)
+        layoutProfile = profile
+        applyLayoutMode()
+        layoutSetting:NotifyUpdate()
+        sizeSetting:NotifyUpdate()
+        for _, setting in ipairs(slotSettings) do setting:NotifyUpdate() end
+    end)
+    registerProfileControls(category, categoryLayout, "color", "Color profile", copyPalette, function(profile)
+        colorProfile = profile
+        paint()
+        themeSetting:NotifyUpdate()
+        for _, setting in ipairs(colorSettings) do setting:NotifyUpdate() end
+    end)
+
     section("Layout")
-    local function layoutEnabled() return SlateUIDB.layout ~= false end
     layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.String,
-        "Layout", "standard", function() return SlateUIDB.layout or "off" end, function(value)
-            SlateUIDB.layout = value ~= "off" and value
-            if SlateUIDB.layout then
-                applyLayout()
-            else
-                if barPanel then barPanel:Hide() end
-                if mapPanel then mapPanel:Hide() end
-                pendingLayout = false
-                print("|cff80c9a0SlateUI:|r Layout turned off. /reload to return the frames to Blizzard's positions.")
-            end
+        "Layout", "standard", function() return layoutProfile.layout or "off" end, function(value)
+            layoutProfile.layout = value ~= "off" and value
+            applyLayoutMode()
         end)
     local layoutControl = Settings.CreateDropdown(category, layoutSetting, function()
         local choices = Settings.CreateControlTextContainer()
@@ -491,21 +626,21 @@ local function createSettings()
     end, "Standard puts a square minimap at the bottom center with the action, stance and pet bars beside it. "
         .. "Off leaves them to Blizzard's Edit Mode.")
 
-    local sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_MINIMAP_SIZE", Settings.VarType.Number,
-        "Minimap size", 200, function() return SlateUIDB.minimapSize end, function(value)
-            SlateUIDB.minimapSize = value
-            if SlateUIDB.layout then applyLayout() end
+    sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_MINIMAP_SIZE", Settings.VarType.Number,
+        "Minimap size", 200, function() return layoutProfile.minimapSize end, function(value)
+            layoutProfile.minimapSize = value
+            if addon.IsLayoutEnabled() then applyLayout() end
         end)
     local sliderOptions = Settings.CreateSliderOptions(120, 360, 10)
     sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
         return string.format("%d", math.floor(value + 0.5))
     end)
     Settings.CreateSlider(category, sizeSetting, sliderOptions,
-        "Size in UI units. Changes made in combat apply afterwards."):SetParentInitializer(layoutControl, layoutEnabled)
+        "Size in UI units. Changes made in combat apply afterwards."):SetParentInitializer(layoutControl, addon.IsLayoutEnabled)
 
     section("Colors")
-    local themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.Number,
-        "Theme", 1, function() return SlateUIDB.theme end, function(value)
+    themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.Number,
+        "Theme", 1, function() return colorProfile.theme end, function(value)
             setTheme(value)
             paint()
             for _, setting in ipairs(colorSettings) do setting:NotifyUpdate() end
@@ -519,9 +654,9 @@ local function createSettings()
     for _, entry in ipairs({ { "background", "Background color" }, { "border", "Border color" }, { "accent", "Accent color" } }) do
         local key, label = entry[1], entry[2]
         local setting = Settings.RegisterProxySetting(category, "SLATEUI_" .. key:upper(), Settings.VarType.String,
-            label, colorHex(themes[1][key]), function() return colorHex(SlateUIDB[key]) end, function(value)
+            label, colorHex(themes[1][key]), function() return colorHex(colorProfile[key]) end, function(value)
                 local r, g, b = CreateColorFromHexString(value):GetRGB()
-                SlateUIDB[key] = { r, g, b }
+                colorProfile[key] = { r, g, b }
                 paint()
             end)
         colorSettings[#colorSettings + 1] = setting
@@ -531,7 +666,6 @@ local function createSettings()
     addon.Fonts.RegisterSettings(category)
 
     section("Action bar rows")
-    local slotSettings = {}
     local function barChoices()
         local choices = Settings.CreateControlTextContainer()
         choices:Add(emptySlot, "Empty")
@@ -543,8 +677,8 @@ local function createSettings()
         local side, row = slot <= 4 and "Left" or "Right", (slot - 1) % 4 + 1
         slotSettings[slot] = Settings.RegisterProxySetting(category, "SLATEUI_BAR_SLOT" .. slot,
             Settings.VarType.Number, side .. " row " .. row .. (row == 1 and " (bottom)" or ""), defaultSlots[slot],
-            function() return SlateUIDB.barSlots[slot] end, function(value)
-                local slots = SlateUIDB.barSlots
+            function() return layoutProfile.barSlots[slot] end, function(value)
+                local slots = layoutProfile.barSlots
                 local previous = slots[slot]
                 -- A bar can only be in one row, so picking one that is already placed swaps the two.
                 for other = 1, #defaultSlots do
@@ -554,11 +688,11 @@ local function createSettings()
                     end
                 end
                 slots[slot] = value
-                if SlateUIDB.layout then applyLayout() end
+                if addon.IsLayoutEnabled() then applyLayout() end
             end)
         Settings.CreateDropdown(category, slotSettings[slot], barChoices,
             "Bar shown in this row beside the minimap. A bar removed from every row stays put until you /reload.")
-            :SetParentInitializer(layoutControl, layoutEnabled)
+            :SetParentInitializer(layoutControl, addon.IsLayoutEnabled)
     end
 
     section("Minimap buttons and title bar")
@@ -576,7 +710,7 @@ SLASH_SLATEUI1 = "/slate"
 SlashCmdList.SLATEUI = function(message)
     message = message:lower():match("^%s*(.-)%s*$")
     if message == "layout" then
-        if SlateUIDB.layout then applyLayout() else layoutSetting:SetValue("standard") end
+        if addon.IsLayoutEnabled() then applyLayout() else layoutSetting:SetValue("standard") end
     elseif message == "" then
         Settings.OpenToCategory(settingsCategory:GetID())
     else
@@ -593,20 +727,7 @@ eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
 eventFrame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addonName then
         SlateUIDB = type(SlateUIDB) == "table" and SlateUIDB or {}
-        if not themes[SlateUIDB.theme] or type(SlateUIDB.background) ~= "table"
-            or type(SlateUIDB.border) ~= "table" or type(SlateUIDB.accent) ~= "table" then
-            setTheme(1)
-        end
-        if type(SlateUIDB.minimapSize) ~= "number" or SlateUIDB.minimapSize ~= SlateUIDB.minimapSize then
-            SlateUIDB.minimapSize = 200
-        else
-            SlateUIDB.minimapSize = math.max(120, math.min(360, SlateUIDB.minimapSize))
-        end
-        if not validSlots(SlateUIDB.barSlots) then
-            SlateUIDB.barSlots = { unpack(defaultSlots) }
-        end
-        -- false is an explicit "Off"; true was saved by the earlier checkbox.
-        if SlateUIDB.layout ~= false then SlateUIDB.layout = "standard" end
+        initializeProfiles()
         addon.ButtonDrawer.Initialize()
         addon.Gossip.Initialize()
         addon.LayerSwap.Initialize()
@@ -621,9 +742,9 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
     elseif SlateUIDB and settingsCategory and event == "PLAYER_ENTERING_WORLD" then
         addon.Fonts.Apply()
         if not InCombatLockdown() then skinFrames() end
-        if SlateUIDB.layout then applyLayout() end
+        if addon.IsLayoutEnabled() then applyLayout() end
     elseif SlateUIDB and settingsCategory and (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") then
-        if SlateUIDB.layout then applyLayout() end
+        if addon.IsLayoutEnabled() then applyLayout() end
     elseif SlateUIDB and settingsCategory and event == "UPDATE_SHAPESHIFT_FORMS" then
         restackBars()
     elseif event == "PLAYER_REGEN_ENABLED" then

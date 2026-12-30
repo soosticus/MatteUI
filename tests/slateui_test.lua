@@ -106,11 +106,21 @@ end
 Settings = { VarType = { Boolean = "boolean", Number = "number", String = "string" } }
 MinimalSliderWithSteppersMixin = { Label = { Right = "right" } }
 local panel = {}
+local profileButtons, profileDialog = {}
 function Settings.RegisterVerticalLayoutCategory(name)
     return { name = name, GetID = function() return name end },
         { AddInitializer = function(_, header) panel[#panel + 1] = "[" .. header .. "]" end }
 end
 function CreateSettingsListSectionHeaderInitializer(name) return name end
+function CreateSettingsButtonInitializer(name, _, onClick)
+    profileButtons[name] = onClick
+    return name
+end
+function StaticPopup_Show(dialog, _, _, data)
+    assert(dialog == "GENERIC_INPUT_BOX")
+    profileDialog = data
+    return {}
+end
 function Settings.RegisterAddOnCategory(category) Settings.category = category end
 function Settings.OpenToCategory(id) Settings.opened = id end
 function Settings.RegisterProxySetting(category, key, valueType, label, default, getter, setter)
@@ -186,16 +196,28 @@ assert(eventFrame)
 local function event(name, arg) eventFrame.scripts.OnEvent(eventFrame, name, arg) end
 local function setting(name) return assert(registeredSettings["SLATEUI_" .. name]) end
 
-SlateUIDB = { collectButtons = false }
+SlateUIDB = {
+    collectButtons = false,
+    layout = true,
+    minimapSize = 220,
+    barSlots = { 1, 2, 9, 0, 3, 4, 5, 0 },
+    theme = 1,
+    background = { 0.035, 0.10, 0.08 },
+    border = { 0.18, 0.37, 0.29 },
+    accent = { 0.25, 0.30, 0.35 },
+}
 event("ADDON_LOADED", "SlateUI")
+local defaultLayout, defaultColor = SlateUIDB.layoutProfiles.Default, SlateUIDB.colorProfiles.Default
 local function barBackground(bar)
     for _, object in ipairs(objects) do
         if object.parent == bar then return object end
     end
 end
-assert(SlateUIDB.theme == 1 and SlateUIDB.layout == "standard" and SlateUIDB.minimapSize == 200)
+assert(defaultColor.accent[1] == 0.25 and defaultLayout.layout == "standard" and defaultLayout.minimapSize == 220,
+    "legacy layout and custom colors become the default profiles")
 assert(not MainActionBar.point, "frames move once the player enters the world")
 assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
+    "[Profiles] LAYOUT_PROFILE [New layout profile] COLOR_PROFILE [New color profile]",
     "[Layout] LAYOUT MINIMAP_SIZE",
     "[Colors] THEME BACKGROUND BORDER ACCENT",
     "[Text] FONT FONT_SCALE",
@@ -209,22 +231,22 @@ assert(setting("LAYOUT").control == "dropdown" and setting("THEME").control == "
 assert(#setting("LAYOUT").options() == 2 and parented[setting("MINIMAP_SIZE")]()
     and parented[setting("BAR_SLOT8")]())
 setting("LAYOUT"):SetValue("off")
-assert(SlateUIDB.layout == false and not parented[setting("MINIMAP_SIZE")](),
+assert(defaultLayout.layout == false and not parented[setting("MINIMAP_SIZE")](),
     "turning the layout off disables its settings")
 assert(setting("COLLECT_BUTTONS").control == "checkbox" and not setting("COLLECT_BUTTONS"):GetValue())
 assert(#setting("THEME").options() == 3)
 assert(setting("MINIMAP_SIZE").options.min == 120 and setting("MINIMAP_SIZE").options.max == 360)
 setting("MINIMAP_SIZE"):SetValue(240)
-assert(SlateUIDB.minimapSize == 240 and not Minimap.point, "disabled layout must not move the minimap")
+assert(defaultLayout.minimapSize == 240 and not Minimap.point, "disabled layout must not move the minimap")
 setting("MINIMAP_SIZE"):SetValue(200)
 setting("THEME"):SetValue(2)
-assert(SlateUIDB.theme == 2 and SlateUIDB.background[1] == 0.08)
+assert(defaultColor.theme == 2 and defaultColor.background[1] == 0.08)
 assert(setting("BACKGROUND").notified == 1 and setting("BORDER").notified == 1
     and setting("ACCENT").notified == 1, "theme selection must refresh all swatches")
 setting("BACKGROUND"):SetValue("ff334d66")
-assert(math.abs(SlateUIDB.background[1] - 0.2) < 0.001)
+assert(math.abs(defaultColor.background[1] - 0.2) < 0.001)
 setting("THEME"):SetValue(1)
-assert(SlateUIDB.background[1] == 0.035)
+assert(defaultColor.background[1] == 0.035)
 
 TestPanel = CreateFrame("Frame")
 TestPanel.Bg = CreateFrame("Frame")
@@ -260,9 +282,9 @@ assert(CharacterBag0Slot.textureCount == 1 and BagsBar.hooks.UpdateDividers)
 
 combat = true
 setting("LAYOUT"):SetValue("standard")
-assert(SlateUIDB.layout and not MainActionBar.point and layouts == 0)
+assert(defaultLayout.layout and not MainActionBar.point and layouts == 0)
 setting("MINIMAP_SIZE"):SetValue(300)
-assert(SlateUIDB.minimapSize == 300 and not Minimap.point)
+assert(defaultLayout.minimapSize == 300 and not Minimap.point)
 combat = false
 event("PLAYER_REGEN_ENABLED")
 for _, chat in ipairs({ ChatFrame1, ChatFrame2 }) do
@@ -305,7 +327,7 @@ MultiBarLeft.height = 45
 MultiBarLeft.hooks.OnShow()
 assert(mapPanel.shown and panelFrame.height == 153)
 setting("ACCENT"):SetValue("ff334d66")
-assert(math.abs(SlateUIDB.accent[1] - 0.2) < 0.001)
+assert(math.abs(defaultColor.accent[1] - 0.2) < 0.001)
 local titleDivider = SlateUIMinimapHeader.textures[1]
 assert(SlateUIMinimapHeader.textureCount == 1 and titleDivider.height == 1
     and titleDivider.points.BOTTOMLEFT[2] == SlateUIMinimapHeader
@@ -380,10 +402,10 @@ assert(StanceBar.point[2] == MultiBarBottomLeft)
 assert(layouts == 2)
 
 setting("MINIMAP_SIZE"):SetValue(240)
-assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 3,
+assert(Minimap.width == 240 and defaultLayout.minimapSize == 240 and layouts == 3,
     "size changes must immediately resize and reposition the active layout")
 event("PLAYER_ENTERING_WORLD")
-assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 4)
+assert(Minimap.width == 240 and defaultLayout.minimapSize == 240 and layouts == 4)
 Minimap.mask = "round"
 MinimapCluster.hooks.UpdateMinimapConfig()
 assert(Minimap.mask == "Interface\\AddOns\\SlateUI\\Media\\Textures\\minimap-mask")
@@ -402,7 +424,7 @@ assert(layouts == 6, "resizing should reapply the layout")
 UIParent.width = 500
 UIParent.height = 240
 setting("MINIMAP_SIZE"):SetValue(360)
-assert(Minimap.width == 184 and Minimap.height == 184 and SlateUIDB.minimapSize == 360,
+assert(Minimap.width == 184 and Minimap.height == 184 and defaultLayout.minimapSize == 360,
     "the map should fit a small screen without overwriting the selected size")
 assert(layouts == 7)
 
@@ -411,11 +433,11 @@ SlashCmdList.SLATEUI("layout")
 setting("LAYOUT"):SetValue("off")
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(not SlateUIDB.layout and layouts == 7, "stopping must cancel a queued layout")
+assert(not defaultLayout.layout and layouts == 7, "stopping must cancel a queued layout")
 event("PLAYER_ENTERING_WORLD")
 assert(layouts == 7, "stopped layouts must not reapply on login")
 
-local function slots() return table.concat(SlateUIDB.barSlots, ",") end
+local function slots() return table.concat(SlateUIDB.layoutProfiles[SlateUICharacterDB.layout].barSlots, ",") end
 assert(slots() == "1,2,9,0,3,4,5,0")
 assert(setting("BAR_SLOT1").control == "dropdown" and #setting("BAR_SLOT8").options() == 10)
 setting("LAYOUT"):SetValue("standard")
@@ -434,7 +456,54 @@ assert(StanceBar.point[2] == MultiBarRight and PetActionBar.point[2] == StanceBa
 assert(MultiBar5.point[2] == PetActionBar)
 setting("LAYOUT"):SetValue("off")
 assert(not panelFrame.shown and not mapPanel.shown, "turning the layout off removes both backgrounds")
-SlateUIDB.barSlots = { 1, 1 }
+defaultLayout.barSlots = { 1, 1 }
 event("ADDON_LOADED", "SlateUI")
 assert(slots() == "1,2,9,0,3,4,5,0", "invalid saved order falls back to the default")
+
+local function copyProfile(kind, name)
+    profileButtons["New " .. kind .. " profile"]()
+    profileDialog.callback(name)
+end
+copyProfile("layout", " Shared ")
+copyProfile("color", "Night")
+local firstCharacter = SlateUICharacterDB
+assert(firstCharacter.layout == "Shared" and firstCharacter.color == "Night")
+assert(#setting("LAYOUT_PROFILE").options() == 2 and #setting("COLOR_PROFILE").options() == 2,
+    "new profiles are selected and available in their dropdowns")
+assert(setting("BORDER"):GetValue() == "ff334d66" and setting("MINIMAP_SIZE"):GetValue() == 360,
+    "copies start with the source profile's custom settings")
+setting("MINIMAP_SIZE"):SetValue(160)
+setting("BAR_SLOT1"):SetValue(2)
+setting("LAYOUT"):SetValue("standard")
+setting("THEME"):SetValue(3)
+setting("BACKGROUND"):SetValue("ff334d66")
+local beforeColorSwitch = layouts
+setting("COLOR_PROFILE"):SetValue("Default")
+assert(layouts == beforeColorSwitch and firstCharacter.layout == "Shared" and setting("BACKGROUND"):GetValue() == "ff091a14",
+    "switching palettes repaints without changing the layout selection")
+setting("COLOR_PROFILE"):SetValue("Night")
+assert(setting("BACKGROUND"):GetValue() == "ff334d66"
+    and math.abs(panelFrame.textures[1].color[1] - 0.2) < 0.001)
+copyProfile("color", " night ")
+assert(#setting("COLOR_PROFILE").options() == 2 and setting("THEME"):GetValue() == 3,
+    "duplicate names do not overwrite a saved profile")
+
+setting("LAYOUT_PROFILE"):SetValue("Default")
+assert(setting("MINIMAP_SIZE"):GetValue() == 360 and slots() == "1,2,9,0,3,4,5,0"
+    and not panelFrame.shown and firstCharacter.color == "Night",
+    "layout edits are isolated from the copied profile, and switching to Off hides the panel")
+setting("LAYOUT_PROFILE"):SetValue("Shared")
+assert(Minimap.width == 160 and slots() == "2,1,9,0,3,4,5,0")
+
+SlateUICharacterDB = { layout = "Shared", color = "Default" }
+event("ADDON_LOADED", "SlateUI")
+assert(setting("LAYOUT_PROFILE"):GetValue() == "Shared" and setting("MINIMAP_SIZE"):GetValue() == 160
+    and setting("COLOR_PROFILE"):GetValue() == "Default" and setting("THEME"):GetValue() == 1
+    and firstCharacter.color == "Night",
+    "two characters share a layout while retaining independent color selections")
+setting("MINIMAP_SIZE"):SetValue(170)
+SlateUICharacterDB = firstCharacter
+event("ADDON_LOADED", "SlateUI")
+assert(setting("MINIMAP_SIZE"):GetValue() == 170 and setting("BACKGROUND"):GetValue() == "ff334d66",
+    "the first character gets the shared layout edit but keeps its own colors after reload")
 print("SlateUI mocked behavior checks passed")
