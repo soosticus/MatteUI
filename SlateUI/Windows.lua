@@ -191,9 +191,9 @@ local function styleTexture(texture)
     if not hooked[texture] and hooksecurefunc and texture.SetAtlas then
         hooked[texture] = true
         hooksecurefunc(texture, "SetAtlas", function(self, atlas)
-            local next = classify(atlas)
-            if next then
-                apply(self, next)
+            local newRule = classify(atlas)
+            if newRule then
+                apply(self, newRule)
             elseif styled[self] then
                 styled[self] = nil
                 if lines[self] then lines[self]:SetAlpha(0) end
@@ -205,6 +205,11 @@ local function styleTexture(texture)
     end
 end
 
+local function tint(texture, key, alpha)
+    local r, g, b = addon.GetPaletteColor(key)
+    texture:SetVertexColor(r, g, b, alpha)
+end
+
 -- Bottom and top window tabs: Blizzard toggles overlapping active and inactive art pieces,
 -- so the pieces are hidden (by the uiframe rule) and each tab gets one rounded shape instead.
 local function paintTab(tab)
@@ -213,12 +218,9 @@ local function paintTab(tab)
     local surface = skin.surface
     surface.borderColor = selected and "accent" or nil
     surface.opacity = selected and 0.97 or 0.75
-    local r, g, b = addon.GetPaletteColor("background")
-    if surface.background then surface.background:SetVertexColor(r, g, b, surface.opacity) end
-    r, g, b = addon.GetPaletteColor(surface.borderColor or "border")
-    surface.ring:SetVertexColor(r, g, b, 1)
-    r, g, b = addon.GetPaletteColor("accent")
-    skin.highlight:SetVertexColor(r, g, b, 0.15)
+    if surface.background then tint(surface.background, "background", surface.opacity) end
+    tint(surface.ring, surface.borderColor or "border", 1)
+    tint(skin.highlight, "accent", 0.15)
 end
 
 local function onTabState(tab)
@@ -250,8 +252,7 @@ local function fitToTab(texture, tab)
 end
 
 local function paintSideTab(ring)
-    local r, g, b = addon.GetPaletteColor("border")
-    ring:SetVertexColor(r, g, b, 1)
+    tint(ring, "border", 1)
 end
 
 local function skinSideTab(tab)
@@ -269,10 +270,8 @@ end
 
 -- Colored progress bars (reputation, skills): a matte rounded track around the fill area.
 local function paintTrack(skin)
-    local r, g, b = addon.GetPaletteColor("background")
-    skin.fill:SetVertexColor(r, g, b, 0.9)
-    r, g, b = addon.GetPaletteColor("border")
-    skin.ring:SetVertexColor(r, g, b, 1)
+    tint(skin.fill, "background", 0.9)
+    tint(skin.ring, "border", 1)
 end
 
 local function skinProgressBar(bar)
@@ -317,7 +316,7 @@ local function hideKeyed(frame, depth)
     for _, key in ipairs(keyedTints) do
         local button = frame[key]
         if button and button.GetNormalTexture then
-            for _, texture in ipairs({ button:GetNormalTexture(), button:GetPushedTexture() }) do
+            for _, texture in pairs({ button:GetNormalTexture(), button:GetPushedTexture() }) do
                 if styled[texture] ~= tintRule then apply(texture, tintRule) end
             end
         end
