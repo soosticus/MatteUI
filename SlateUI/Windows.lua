@@ -11,6 +11,16 @@ local walked = {}
 local insets = {}
 local lines = {}      -- texture -> thin line drawn in its place
 local tabs = {}       -- tab button -> { surface, highlight }
+local tracks = {}     -- progress bar -> { fill, ring }
+local sideTabs = {}   -- side tab -> outline
+
+local fixedColors = { white = { 1, 1, 1 }, green = { 0.3, 0.72, 0.36 }, red = { 0.82, 0.24, 0.22 } }
+
+local function color(key)
+    local fixed = fixedColors[key]
+    if fixed then return fixed[1], fixed[2], fixed[3] end
+    return addon.GetPaletteColor(key)
+end
 local closeButtons = {}
 local iconButtons = {}
 local scrollBoxes = {}
@@ -18,6 +28,8 @@ local scrollBoxes = {}
 -- First matching pattern wins. Atlas names are compared in lower case.
 -- hide: drop the art. fill: flat palette color. ring: rounded palette outline.
 -- hline/vline: drop the art and draw a thin palette line through its middle.
+-- rfill: rounded palette fill (the 5th value is the alpha on the hover layer).
+-- tint: keep the art's shape, recolored. bar: flat progress-bar fill.
 local rules = {
     { "^redbutton%-highlight", "fill", "accent", 0.25 },
     { "^redbutton%-exit", "hide" },
@@ -34,12 +46,20 @@ local rules = {
     { "^ui%-character%-info%-gearslot", "hide" },
     { "^ui%-character%-info%-scrollline", "hline", "border" },
     { "^common%-sidetab%-selected", "ring", "accent" },
-    { "^common%-sidetab%-hover", "fill", "accent", 0.18 },
-    { "^common%-sidetab$", "fill", "background", 0.97 },
+    { "^common%-sidetab%-hover", "rfill", "accent", 0.18, 0.18 },
+    { "^common%-sidetab$", "rfill", "background", 0.97 },
     { "^common%-button%-tertiary%-pressed", "fill", "accent", 0.4 },
     { "^common%-button%-tertiary%-hover", "fill", "accent", 0.25 },
     { "^common%-button%-tertiary%-disabled", "fill", "background", 0.5 },
     { "^common%-button%-tertiary", "fill", "border", 0.3 },
+    { "^common%-button%-list%-collapseexpand", "rfill", "accent", 0.18, 0.12 },
+    { "^common%-button%-list%-", "tint", "accent" },
+    { "^campaign_headericon_", "tint", "accent" },
+    { "^common%-stat%-bar%-bg", "hide" },
+    { "^common%-stat%-bar%-blue", "bar", "accent" },
+    { "^common%-stat%-bar%-white", "bar", "white" },
+    { "^common%-stat%-bar%-green", "bar", "green" },
+    { "^common%-stat%-bar%-red", "bar", "red" },
     { "^common%-insideframe", "ring", "border" },
     { "^common%-framedivider", "vline", "border" },
     { "^_?ui%-frame%-innertoptile", "hline", "border" },
@@ -63,9 +83,15 @@ end
 local function isLine(rule) return rule[2] == "hline" or rule[2] == "vline" end
 
 local function paintTexture(texture, rule)
-    local r, g, b = addon.GetPaletteColor(rule[3])
+    local r, g, b = color(rule[3])
     if isLine(rule) then
         if lines[texture] then lines[texture]:SetColorTexture(r, g, b, 0.65) end
+    elseif rule[2] == "rfill" then
+        local hover = texture.GetDrawLayer and texture:GetDrawLayer() == "HIGHLIGHT"
+        texture:SetVertexColor(r, g, b, hover and rule[5] or rule[4])
+    elseif rule[2] == "bar" then
+        -- Blizzard tints the fill with SetVertexColor (standing colors), which multiplies this.
+        texture:SetColorTexture(r, g, b, 1)
     elseif rule[2] == "fill" then
         texture:SetColorTexture(r, g, b, rule[4])
     else
@@ -113,9 +139,15 @@ local function apply(texture, rule)
         paintTexture(texture, rule)
     elseif rule[2] == "hide" then
         texture:SetAlpha(0)
-    elseif rule[2] == "ring" then
-        texture:SetTexture(addon.Media .. "ring")
+    elseif rule[2] == "ring" or rule[2] == "rfill" then
+        texture:SetTexture(addon.Media .. (rule[2] == "ring" and "ring" or "fill"))
         if texture.SetTextureSliceMargins then texture:SetTextureSliceMargins(8, 8, 8, 8) end
+        paintTexture(texture, rule)
+    elseif rule[2] == "tint" then
+        if texture.SetDesaturated then texture:SetDesaturated(true) end
+        paintTexture(texture, rule)
+    elseif rule[2] == "bar" then
+        texture:SetHeight(12)
         paintTexture(texture, rule)
     else
         paintTexture(texture, rule)
@@ -136,6 +168,7 @@ local function styleTexture(texture)
             elseif styled[self] then
                 styled[self] = nil
                 if lines[self] then lines[self]:SetAlpha(0) end
+                if self.SetDesaturated then self:SetDesaturated(false) end
                 self:SetAlpha(1)
                 self:SetVertexColor(1, 1, 1, 1)
             end
@@ -179,6 +212,59 @@ if hooksecurefunc then
     for _, name in ipairs({ "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "PanelTemplates_SetDisabledTabState" }) do
         if _G[name] then hooksecurefunc(name, onTabState) end
     end
+end
+
+-- Side tabs are stacked flush, but their art is taller than the button, so fit it to the button.
+local function fitToTab(texture, tab)
+    texture:ClearAllPoints()
+    texture:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, -1)
+    texture:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 1)
+end
+
+local function paintSideTab(ring)
+    local r, g, b = addon.GetPaletteColor("border")
+    ring:SetVertexColor(r, g, b, 1)
+end
+
+local function skinSideTab(tab)
+    if sideTabs[tab] or not (tab.Background and tab.SelectedTexture and tab.TabGlow and tab.CreateTexture) then return end
+    -- The attention glow pulses the selected ring; as a flat outline it reads as a second selection.
+    styled[tab.TabGlow] = nil
+    tab.TabGlow:SetTexture(nil)
+    local ring = tab:CreateTexture(nil, "BORDER")
+    ring:SetTexture(addon.Media .. "ring")
+    if ring.SetTextureSliceMargins then ring:SetTextureSliceMargins(8, 8, 8, 8) end
+    for _, texture in ipairs({ tab.Background, tab.SelectedTexture, tab.HighlightTexture, ring }) do
+        if texture then fitToTab(texture, tab) end
+    end
+    sideTabs[tab] = ring
+    paintSideTab(ring)
+end
+
+-- Colored progress bars (reputation, skills): a matte rounded track around the fill area.
+local function paintTrack(skin)
+    local r, g, b = addon.GetPaletteColor("background")
+    skin.fill:SetVertexColor(r, g, b, 0.9)
+    r, g, b = addon.GetPaletteColor("border")
+    skin.ring:SetVertexColor(r, g, b, 1)
+end
+
+local function skinProgressBar(bar)
+    if tracks[bar] or not (bar.FillArea and bar.Fill and bar.SetFillPercent and bar.CreateTexture) then return end
+    -- The stock mask rounds the fill to Blizzard's track shape.
+    if bar.Mask and bar.Fill.RemoveMaskTexture then bar.Fill:RemoveMaskTexture(bar.Mask) end
+    local skin = {}
+    for _, part in ipairs({ { "fill", "BACKGROUND" }, { "ring", "OVERLAY" } }) do
+        local key, layer = part[1], part[2]
+        local texture = bar:CreateTexture(nil, layer)
+        texture:SetPoint("TOPLEFT", bar.FillArea, "LEFT", -2, 8)
+        texture:SetPoint("BOTTOMRIGHT", bar.FillArea, "RIGHT", 2, -8)
+        texture:SetTexture(addon.Media .. key)
+        if texture.SetTextureSliceMargins then texture:SetTextureSliceMargins(8, 8, 8, 8) end
+        skin[key] = texture
+    end
+    tracks[bar] = skin
+    paintTrack(skin)
 end
 
 -- Race backdrops behind character models; Blizzard only retextures and re-alphas these, never shows them.
@@ -229,6 +315,8 @@ walk = function(frame, depth)
     if depth > 12 or (frame.IsForbidden and frame:IsForbidden()) then return end
     hideKeyed(frame, depth)
     skinTab(frame)
+    skinSideTab(frame)
+    skinProgressBar(frame)
     -- Item slots (equipment, bags) match the action buttons.
     if frame.IconBorder and (frame.icon or frame.Icon) and not iconButtons[frame] then
         iconButtons[frame] = true
@@ -265,6 +353,8 @@ end
 
 function Windows.Paint()
     for tab in pairs(tabs) do paintTab(tab) end
+    for _, skin in pairs(tracks) do paintTrack(skin) end
+    for _, ring in pairs(sideTabs) do paintSideTab(ring) end
     for texture, rule in pairs(styled) do
         if rule[2] ~= "hide" then paintTexture(texture, rule) end
     end

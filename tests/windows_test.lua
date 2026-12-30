@@ -26,9 +26,15 @@ local function texture(atlas)
     function t:IsShown() return self.shown end
     function t:GetParent() return self.parent end
     function t:ClearAllPoints() self.points = {} end
-    function t:SetPoint(point, relative) self.points[#self.points + 1] = { point, relative } end
+    function t:SetPoint(point, relative, _, x, y)
+        self.points = self.points or {}
+        self.points[#self.points + 1] = { point, relative, x, y }
+    end
     function t:SetWidth(w) self.width = w end
     function t:SetAllPoints() end
+    function t:SetDesaturated(on) self.desaturated = on end
+    function t:GetDrawLayer() return self.layer end
+    function t:RemoveMaskTexture(mask) self.removedMask = mask end
     function t:SetHeight(h) self.height = h end
     return t
 end
@@ -37,8 +43,9 @@ local function frame(regions, children)
     local f = { regions = regions or {}, children = children or {}, scripts = {} }
     function f:GetRegions() return unpack(self.regions) end
     function f:GetChildren() return unpack(self.children) end
-    function f:CreateTexture()
+    function f:CreateTexture(_, layer)
         local t = texture()
+        t.layer = layer
         t.parent = self
         self.created, self.last = (self.created or 0) + 1, t
         return t
@@ -120,6 +127,19 @@ window.NineSlice, window.Bg, window.CloseButton, window.Inset = frame(), texture
 window.children[#window.children + 1] = close
 window.PortraitContainer = frame()
 
+local header, headerHover = texture("common-button-list-collapseExpand"), texture("common-button-list-collapseExpand")
+headerHover.layer = "HIGHLIGHT"
+local stateIcon = texture("common-button-list-minus")
+local fill, barBg = texture("common-stat-bar-blue"), texture("common-stat-bar-BG")
+local bar = frame({ barBg, fill })
+bar.FillArea, bar.Fill, bar.Mask, bar.SetFillPercent = frame(), fill, {}, function() end
+local repFill = texture("common-stat-bar-white")
+window.children[#window.children + 1] = frame({ header, headerHover, stateIcon }, { bar })
+window.regions[#window.regions + 1] = repFill
+local sideBg, sideSelected, sideGlow = texture("common-sidetab"), texture("common-sidetab-selected"), texture("common-sidetab-selected")
+local sideTab = frame({ sideBg, sideSelected, sideGlow })
+sideTab.Background, sideTab.SelectedTexture, sideTab.TabGlow, sideTab.HighlightTexture = sideBg, sideSelected, sideGlow, texture("common-sidetab-hover")
+window.children[#window.children + 1] = sideTab
 local tabLeft, tabActive = texture("uiframe-tab-left"), texture("uiframe-activetab-left")
 local tab = frame({ tabLeft, tabActive })
 tab.Left, tab.LeftActive, tab.MiddleActive = tabLeft, tabActive, texture()
@@ -149,6 +169,19 @@ assert(line.shown)
 assert(#iconButtons == 1 and iconButtons[1][1] == slot and iconButtons[1][2] == icon, "item slots match action buttons")
 assert(not model.BackgroundTopLeft.shown and not model.BackgroundOverlay.shown, "race backdrop hidden")
 
+assert(header.file == "media\\fill" and header.vertex[1] == 0.9 and header.vertex[4] == 0.18, "section headers are rounded accent fills")
+assert(headerHover.vertex[4] == 0.12, "header hover is fainter")
+assert(stateIcon.desaturated and stateIcon.vertex[1] == 0.9, "expand icons take the accent color")
+stateIcon:SetAtlas("common-button-list-plus")
+assert(stateIcon.desaturated and stateIcon.vertex[1] == 0.9, "toggling keeps the icon tinted")
+assert(barBg.alpha == 0 and fill.removedMask == bar.Mask, "stock track and mask are removed")
+assert(fill.color[1] == 0.9 and fill.height == 12, "skill fills are flat accent")
+assert(repFill.color[1] == 1, "reputation fills are white so Blizzard's standing tint shows")
+assert(bar.created == 2 and bar.last.points[1][2] == bar.FillArea, "bars get a matte track around the fill area")
+assert(sideBg.file == "media\\fill" and sideBg.points[1][2] == sideTab and sideBg.points[1][4] == -1, "side tab art is fitted inside the button")
+assert(sideSelected.points[2][4] == 1 and sideTab.HighlightTexture.points[1][2] == sideTab)
+assert(sideGlow.file == nil and sideGlow.atlas == nil, "the attention glow is dropped")
+assert(sideTab.last.file == "media\\ring" and sideTab.last.vertex[1] == 0.2, "unselected side tabs get a border outline")
 local tabSurface = tabSurfaces[tab]
 assert(tabLeft.alpha == 0 and tabActive.alpha == 0 and not tabLeft.color, "tab art pieces are hidden, not filled")
 assert(tabSurface and tabSurface.shape == "bottom", "tabs get one shape, open toward the window")
@@ -175,6 +208,8 @@ palette.accent, palette.border = { 0.3, 0.6, 0.9 }, { 0.5, 0.5, 0.5 }
 W.Paint()
 assert(selected.vertex[1] == 0.3, "theme changes repaint")
 assert(tabSurface.ring.vertex[1] == 0.3, "selected tabs repaint")
+assert(fill.color[1] == 0.3 and header.vertex[1] == 0.3, "bars and headers repaint")
+assert(bar.last.vertex[1] == 0.5, "bar tracks repaint")
 assert(line.color[1] == 0.5 and insideBorder.vertex[1] == 0.5, "outlines and lines repaint")
 divider:SetAtlas("SomeIcon")
 assert(line.alpha == 0 and divider.alpha == 1, "unknown art restores the original and drops the line")
