@@ -12,4 +12,5 @@ MinimapButtons.lua
 Gossip.lua
 LayerSwap.lua
 MinimapHeader.lua
+BatchCraft.lua
 SlateUI.lua

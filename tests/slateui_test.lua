@@ -177,6 +177,9 @@ assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/MinimapHeader.lua"))("SlateUI", addon)
+assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
+C_TradeSkillUI = { CraftRecipe = function() end, CraftEnchant = function() end, hooks = {} }
+methods.RegisterUnitEvent = methods.RegisterEvent
 
 GameTimeFrame = CreateFrame("Button")
 MinimapZoneText = CreateFrame("Frame")
