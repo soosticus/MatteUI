@@ -65,6 +65,10 @@ end
 
 local palette = { background = { 0.1, 0.1, 0.1 }, border = { 0.2, 0.2, 0.2 }, accent = { 0.9, 0.5, 0.1 } }
 local addon = { Media = "media\\" }
+function addon.SetRoundedTexture(t, name)
+    t:SetTexture(addon.Media .. name)
+    return t
+end
 function addon.GetPaletteColor(key) return unpack(palette[key]) end
 local borders, iconButtons = {}, {}
 function addon.Border(target) borders[#borders + 1] = target end

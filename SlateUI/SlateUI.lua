@@ -17,7 +17,6 @@ local layoutProfile, colorProfile
 local barPanel, mapPanel, panelSides, panelScale
 local watchedBars = {}
 local media = "Interface\\AddOns\\SlateUI\\Media\\Textures\\"
-addon.Media = media
 local pendingLayout = false
 local minimapHooked = false
 local windowHooked = false
@@ -93,26 +92,26 @@ local function paint()
     addon.Windows.Paint()
 end
 
-local function roundedTexture(parent, layer, sublevel)
-    local texture = parent:CreateTexture(nil, layer, nil, sublevel)
-    texture:SetAllPoints(parent)
+-- Sets one of the rounded media textures ("ring", "fill" and their shaped variants).
+function addon.SetRoundedTexture(texture, name)
+    texture:SetTexture(media .. name)
     -- Nine-slicing keeps the corner radius the same at every size.
     if texture.SetTextureSliceMargins then texture:SetTextureSliceMargins(8, 8, 8, 8) end
     return texture
 end
 
--- "top" and "bottom" round only that end, and "middle" neither, for pieces stacked into one shape.
-local function setShape(surface, shape)
-    local suffix = shape and ("-" .. shape) or ""
-    surface.ring:SetTexture(media .. "ring" .. suffix)
-    if surface.background then surface.background:SetTexture(media .. "fill" .. suffix) end
+local function roundedTexture(parent, layer, sublevel, name)
+    local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+    texture:SetAllPoints(parent)
+    return addon.SetRoundedTexture(texture, name)
 end
 
 local function addSurface(parent, colorKey, shape, opacity)
+    -- "top" and "bottom" round only that end, and "middle" neither, for pieces stacked into one shape.
+    local suffix = shape and ("-" .. shape) or ""
     local surface = { borderColor = colorKey, opacity = opacity }
-    if opacity then surface.background = roundedTexture(parent, "BACKGROUND", -8) end
-    surface.ring = roundedTexture(parent, "OVERLAY", 7)
-    setShape(surface, shape)
+    if opacity then surface.background = roundedTexture(parent, "BACKGROUND", -8, "fill" .. suffix) end
+    surface.ring = roundedTexture(parent, "OVERLAY", 7, "ring" .. suffix)
     surfaces[#surfaces + 1] = surface
     -- New pieces take the current colors right away instead of waiting for the next repaint.
     if colorProfile then paintSurface(surface) end

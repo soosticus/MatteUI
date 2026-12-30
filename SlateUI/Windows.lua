@@ -165,8 +165,7 @@ local function apply(texture, rule)
     elseif rule[2] == "hide" then
         texture:SetAlpha(0)
     elseif rule[2] == "ring" or rule[2] == "rfill" then
-        texture:SetTexture(addon.Media .. (rule[2] == "ring" and "ring" or "fill"))
-        if texture.SetTextureSliceMargins then texture:SetTextureSliceMargins(8, 8, 8, 8) end
+        addon.SetRoundedTexture(texture, rule[2] == "ring" and "ring" or "fill")
         paintTexture(texture, rule)
     elseif rule[2] == "tint" then
         if texture.SetDesaturated then texture:SetDesaturated(true) end
@@ -232,8 +231,7 @@ local function skinTab(tab)
     local shape = tab.isTopTab and "top" or "bottom"
     local highlight = tab:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(tab)
-    highlight:SetTexture(addon.Media .. "fill-" .. shape)
-    if highlight.SetTextureSliceMargins then highlight:SetTextureSliceMargins(8, 8, 8, 8) end
+    addon.SetRoundedTexture(highlight, "fill-" .. shape)
     tabs[tab] = { surface = addon.Surface(tab, 0.75, nil, shape), highlight = highlight }
     paintTab(tab)
 end
@@ -261,9 +259,7 @@ local function skinSideTab(tab)
     -- The attention glow pulses the selected ring; as a flat outline it reads as a second selection.
     styled[tab.TabGlow] = nil
     tab.TabGlow:SetTexture(nil)
-    local ring = tab:CreateTexture(nil, "BORDER")
-    ring:SetTexture(addon.Media .. "ring")
-    if ring.SetTextureSliceMargins then ring:SetTextureSliceMargins(8, 8, 8, 8) end
+    local ring = addon.SetRoundedTexture(tab:CreateTexture(nil, "BORDER"), "ring")
     for _, texture in ipairs({ tab.Background, tab.SelectedTexture, tab.HighlightTexture, ring }) do
         if texture then fitToTab(texture, tab) end
     end
@@ -289,9 +285,7 @@ local function skinProgressBar(bar)
         local texture = bar:CreateTexture(nil, layer)
         texture:SetPoint("TOPLEFT", bar.FillArea, "LEFT", -2, 8)
         texture:SetPoint("BOTTOMRIGHT", bar.FillArea, "RIGHT", 2, -8)
-        texture:SetTexture(addon.Media .. key)
-        if texture.SetTextureSliceMargins then texture:SetTextureSliceMargins(8, 8, 8, 8) end
-        skin[key] = texture
+        skin[key] = addon.SetRoundedTexture(texture, key)
     end
     tracks[bar] = skin
     paintTrack(skin)
