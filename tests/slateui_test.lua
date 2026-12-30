@@ -173,6 +173,8 @@ MinimapZoneText = CreateFrame("Frame")
 MinimapCluster.Tracking = CreateFrame("Frame")
 MinimapCluster.IndicatorFrame = CreateFrame("Frame")
 MinimapCluster.IndicatorFrame.MailFrame = CreateFrame("Frame")
+MinimapCluster.IndicatorFrame.MailFrame.MailIcon = CreateFrame("Texture")
+MinimapCluster.IndicatorFrame.MailFrame.MailIcon:SetSize(20, 20)
 MinimapCluster.DielFrame = CreateFrame("Frame")
 MinimapCluster.SetHeaderUnderneath = function() end
 chunk("SlateUI", addon)
@@ -324,14 +326,19 @@ assert(header.point[2] == Minimap and MinimapCluster.Tracking.point[2] == header
 assert(zone.point[2] == header and zone.point[4] == -26, "no clock loaded yet and no mail")
 assert(not MinimapCluster.DielFrame.shown)
 TimeManagerClockButton = CreateFrame("Button")
+TimeManagerClockButton:SetSize(40, 16)
 event("ADDON_LOADED", "Blizzard_TimeManager")
-assert(TimeManagerClockButton.point[2] == header and zone.point[4] == -66, "a late clock joins the bar")
+local clock = TimeManagerClockButton
+assert(clock.point[2] == header and clock.scale == 1.10 and math.abs(clock.point[4] * clock.scale + 26) < 0.001
+    and zone.point[4] == -70, "a late clock grows without crowding the calendar or zone name")
 mail:Show()
 mail.hooks.OnShow()
-assert(zone.point[4] == -88, "the zone name makes room for new mail")
+assert(zone.point[4] == -92, "the zone name makes room for new mail")
+assert(mail.MailIcon.width == 18 and mail.MailIcon.height == 18 and mail.MailIcon.point[2] == mail,
+    "the mail artwork shrinks once and stays centered after refresh")
 mail:Hide()
 mail.hooks.OnHide()
-assert(zone.point[4] == -66)
+assert(zone.point[4] == -70 and clock.scale == 1.10)
 GameTimeFrame.point = nil
 MinimapCluster.hooks.SetHeaderUnderneath()
 assert(GameTimeFrame.point[2] == header, "Edit Mode must not pull pieces out of the bar")

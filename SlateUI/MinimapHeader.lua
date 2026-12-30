@@ -4,7 +4,8 @@ local header = {}
 addon.MinimapHeader = header
 
 local height = 26
-local bar, mailHooked
+local clockScale, mailIconScale = 1.10, 0.90
+local bar, mailHooked, resizedMailIcon
 local hooked = false
 
 local function place(frame, point, relative, relativePoint, x, y)
@@ -29,9 +30,10 @@ local function arrange()
     end
     -- The clock is load-on-demand, so it can appear after the first pass.
     if clock then
-        place(clock, "RIGHT", bar, "RIGHT", -right, 0)
+        clock:SetScale(clockScale)
+        place(clock, "RIGHT", bar, "RIGHT", -right / clockScale, 0)
         raise(clock)
-        right = right + 40
+        right = right + clock:GetWidth() * clockScale
     end
 
     local indicators = cluster.IndicatorFrame
@@ -41,7 +43,14 @@ local function arrange()
         raise(indicators)
     end
     if mail then
-        if mail.MailIcon then place(mail.MailIcon, "CENTER", mail, "CENTER", 0, 0) end
+        local icon = mail.MailIcon
+        if icon then
+            if icon ~= resizedMailIcon then
+                icon:SetSize(icon:GetWidth() * mailIconScale, icon:GetHeight() * mailIconScale)
+                resizedMailIcon = icon
+            end
+            place(icon, "CENTER", mail, "CENTER", 0, 0)
+        end
         if mail:IsShown() then right = right + 22 end
         if not mailHooked then
             mailHooked = true
