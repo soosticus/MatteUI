@@ -36,7 +36,7 @@ If the optional LayerSwap addon is loaded, its swap button sits between tracking
 
 When crafting or enchanting more than one item at a time, the batch indicator shows the current craft number, estimated time left, and estimated total time. It fills as the current craft progresses, with tick marks for individual crafts. Large batches show fewer marks to keep them distinct. The indicator appears above the minimap stack in the Standard layout and hides when the batch finishes or stops. The estimates use the current cast duration and may change between crafts.
 
-Open Blizzard's **Edit Mode** to preview and drag the batch indicator even when you aren't crafting. Right-click it there to restore its automatic position. SlateUI saves the position immediately in the selected layout profile, not in Blizzard's layout or its export.
+Open Blizzard's **Edit Mode** to preview and drag the batch indicator even when you aren't crafting. Right-click it to change its scale, center it on one or both axes, or restore its automatic position. SlateUI saves position and scale immediately in the selected layout profile, not in Blizzard's layout or its export.
 
 Addon minimap launchers are collected by default into a bar between the map and its title bar (under the map when the layout is off). The bar shows as many as fit, and its last position is the **...** button. Hover over (or click) it to open a drawer with the rest; the drawer closes after the mouse leaves it (2 seconds by default, adjustable from 0.5 to 10 with **Button drawer close delay** in settings), and page controls appear when needed.
 

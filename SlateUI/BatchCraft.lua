@@ -52,25 +52,64 @@ end
 function addon.RefreshBatchCraftPosition()
     if not indicator or dragging then return end
     local x, y = addon.GetBatchCraftPosition()
+    local scale = addon.GetBatchCraftScale()
     local header = addon.IsLayoutEnabled() and SlateUIMinimapHeader
     indicator:ClearAllPoints()
+    indicator:SetScale(scale)
+    -- Saved offsets are in UIParent units; anchors use the indicator's scaled units.
     if x then
-        indicator:SetPoint("CENTER", UIParent, "CENTER", x, y)
+        indicator:SetPoint("CENTER", UIParent, "CENTER", x / scale, y / scale)
     elseif header then
-        indicator:SetPoint("BOTTOM", header, "TOP", 0, 10)
+        indicator:SetPoint("BOTTOM", header, "TOP", 0, 10 / scale)
     else
-        indicator:SetPoint("CENTER", UIParent, "CENTER", 0, -160)
+        indicator:SetPoint("CENTER", UIParent, "CENTER", 0, -160 / scale)
     end
+end
+
+local function currentOffsets()
+    local x, y = indicator:GetCenter()
+    local parentX, parentY = UIParent:GetCenter()
+    local scale = indicator:GetScale()
+    return x * scale - parentX, y * scale - parentY
 end
 
 local function finishDrag()
     if not dragging then return end
     dragging = false
     indicator:StopMovingOrSizing()
-    local x, y = indicator:GetCenter()
-    local parentX, parentY = UIParent:GetCenter()
-    addon.SetBatchCraftPosition(x - parentX, y - parentY)
+    addon.SetBatchCraftPosition(currentOffsets())
     addon.RefreshBatchCraftPosition()
+end
+
+local function openEditMenu()
+    local function setPosition(x, y)
+        if not editing or dragging then return end
+        addon.SetBatchCraftPosition(x, y)
+        addon.RefreshBatchCraftPosition()
+    end
+    MenuUtil.CreateContextMenu(indicator, function(_, root)
+        root:CreateTitle("SlateUI Batch Crafting")
+        local scaleMenu = root:CreateButton("Scale")
+        for _, percent in ipairs({ 75, 85, 100, 115, 125, 150 }) do
+            scaleMenu:CreateRadio(percent .. "%", function(scale)
+                return addon.GetBatchCraftScale() == scale
+            end, function(scale)
+                if not editing or dragging then return end
+                addon.SetBatchCraftScale(scale)
+                addon.RefreshBatchCraftPosition()
+            end, percent / 100)
+        end
+        root:CreateButton("Center horizontally", function()
+            local _, y = currentOffsets()
+            setPosition(0, y)
+        end)
+        root:CreateButton("Center vertically", function()
+            local x = currentOffsets()
+            setPosition(x, 0)
+        end)
+        root:CreateButton("Center on screen", function() setPosition(0, 0) end)
+        root:CreateButton("Reset position", function() setPosition(nil, nil) end)
+    end)
 end
 
 local function show()
@@ -88,8 +127,7 @@ local function show()
         indicator:SetScript("OnDragStop", finishDrag)
         indicator:SetScript("OnMouseUp", function(_, button)
             if editing and not dragging and button == "RightButton" then
-                addon.SetBatchCraftPosition(nil, nil)
-                addon.RefreshBatchCraftPosition()
+                openEditMenu()
             end
         end)
         addon.Surface(indicator, 0.97)

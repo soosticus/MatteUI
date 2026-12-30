@@ -356,6 +356,7 @@ local function copyLayout(source, defaultPalette)
     if type(size) ~= "number" or size ~= size then size = 200 end
     local x, y = source.batchCraftX, source.batchCraftY
     local hasPosition = type(x) == "number" and type(y) == "number" and math.abs(x) < math.huge and math.abs(y) < math.huge
+    local scale = source.batchCraftScale
     return {
         -- false is an explicit "Off"; true was saved by the earlier checkbox.
         layout = source.layout ~= false and "standard",
@@ -364,6 +365,7 @@ local function copyLayout(source, defaultPalette)
         palette = copyPalette(type(source.palette) == "table" and source.palette or defaultPalette or themes[1]),
         batchCraftX = hasPosition and x or nil,
         batchCraftY = hasPosition and y or nil,
+        batchCraftScale = type(scale) == "number" and scale >= 0.75 and scale <= 1.5 and scale or 1,
     }
 end
 
@@ -374,6 +376,9 @@ end
 function addon.SetBatchCraftPosition(x, y)
     layoutProfile.batchCraftX, layoutProfile.batchCraftY = x, y
 end
+
+function addon.GetBatchCraftScale() return layoutProfile.batchCraftScale end
+function addon.SetBatchCraftScale(scale) layoutProfile.batchCraftScale = scale end
 
 local function updateActivePalette()
     if SlateUICharacterDB.matchProfileTheme then

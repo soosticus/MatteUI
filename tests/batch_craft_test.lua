@@ -7,6 +7,25 @@ function hooksecurefunc(_, name, callback) hooks[name] = callback end
 UIParent, C_TradeSkillUI, SlateUIMinimapHeader = {}, {}, {}
 function UIParent:GetCenter() return 500, 300 end
 EventRegistry = { RegisterCallback = function(_, event, handler) callbacks[event] = handler end }
+local menu
+local menuMethods = {}
+function menuMethods:CreateTitle() end
+function menuMethods:CreateButton(label, callback)
+    if callback then
+        self[label] = callback
+    else
+        self[label] = setmetatable({}, { __index = menuMethods })
+    end
+    return self[label]
+end
+function menuMethods:CreateRadio(label, isSelected, select, value)
+    self[label] = function() select(value) end
+    self[label .. " checked"] = function() return isSelected(value) end
+end
+MenuUtil = { CreateContextMenu = function(owner, generator)
+    menu = setmetatable({}, { __index = menuMethods })
+    generator(owner, menu)
+end }
 
 local label, marks = nil, {}
 local function noOp() end
@@ -18,9 +37,15 @@ function CreateFrame()
         Show = function(self) self.shown = true end, Hide = function(self) self.shown = false end,
         SetMovable = noOp, SetClampedToScreen = noOp, RegisterForDrag = noOp,
         EnableMouse = function(self, enabled) self.mouse = enabled end,
+        SetScale = function(self, scale) self.scale = scale end,
+        GetScale = function(self) return self.scale or 1 end,
         StartMoving = function(self) self.moving = true end,
         StopMovingOrSizing = function(self) self.moving = false end,
-        GetCenter = function(self) return self.centerX, self.centerY end,
+        GetCenter = function(self)
+            if self.centerX then return self.centerX, self.centerY end
+            local x, y = UIParent:GetCenter()
+            return x / self.scale + self.x, y / self.scale + self.y
+        end,
         SetStatusBarTexture = noOp, SetStatusBarColor = noOp,
         SetMinMaxValues = function(self, _, max) self.max = max end,
         SetValue = function(self, value) self.value = value end,
@@ -42,10 +67,12 @@ function CreateFrame()
     return frame
 end
 
-local savedX, savedY
+local savedX, savedY, savedScale
 local addon = { Surface = noOp, Paint = noOp, IsLayoutEnabled = function() return true end,
     GetBatchCraftPosition = function() return savedX, savedY end,
     SetBatchCraftPosition = function(x, y) savedX, savedY = x, y end,
+    GetBatchCraftScale = function() return savedScale or 1 end,
+    SetBatchCraftScale = function(scale) savedScale = scale end,
     GetAccentColor = function() return 0.4, 0.8, 0.6 end }
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
 addon.InitializeBatchCraft()
@@ -101,14 +128,33 @@ assert(indicator.moving)
 indicator.centerX, indicator.centerY = 560, 340
 indicator:OnDragStop()
 assert(not indicator.moving and savedX == 60 and savedY == 40)
+indicator.centerX, indicator.centerY = nil, nil
+indicator:OnMouseUp("RightButton")
+menu.Scale["125%"]()
+assert(menu.Scale["125% checked"]() and indicator.scale == 1.25 and indicator.x == 48 and indicator.y == 32,
+    "scaling preserves the screen position")
+menu["Center horizontally"]()
+assert(savedX == 0 and savedY == 40)
+indicator:OnDragStart()
+indicator.centerX, indicator.centerY = 448, 272
+indicator:OnDragStop()
+indicator.centerX, indicator.centerY = nil, nil
+assert(savedX == 60 and savedY == 40, "dragging at a nondefault scale saves screen-space offsets")
+menu["Center vertically"]()
+assert(savedX == 60 and savedY == 0)
+menu["Center on screen"]()
+assert(savedX == 0 and savedY == 0)
 callbacks["EditMode.Exit"]()
 assert(not indicator.shown and not indicator.mouse)
 hooks.CraftRecipe(42, 2)
 cast("START", "after-edit")
-assert(indicator.shown and indicator.anchor == UIParent and indicator.x == 60 and indicator.y == 40)
+assert(indicator.shown and indicator.anchor == UIParent and indicator.x == 0 and indicator.y == 0
+    and indicator.scale == 1.25)
 callbacks["EditMode.Enter"]()
 indicator:OnMouseUp("RightButton")
+menu["Reset position"]()
 callbacks["EditMode.Exit"]()
 assert(indicator.shown and not indicator.mouse and indicator.anchor == SlateUIMinimapHeader
-    and not savedX and not savedY, "reset returns to the automatic anchor and exiting preserves an active batch")
+    and indicator.scale == 1.25 and not savedX and not savedY,
+    "reset returns to the automatic anchor without resetting scale, and exiting preserves an active batch")
 print("Batch crafting indicator checks passed")
