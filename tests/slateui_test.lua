@@ -329,16 +329,16 @@ TimeManagerClockButton = CreateFrame("Button")
 TimeManagerClockButton:SetSize(40, 16)
 event("ADDON_LOADED", "Blizzard_TimeManager")
 local clock = TimeManagerClockButton
-assert(clock.point[2] == header and clock.scale == 1.10 and math.abs(clock.point[4] * clock.scale + 26) < 0.001
-    and zone.point[4] == -70, "a late clock grows without crowding the calendar or zone name")
+assert(clock.point[2] == header and clock.scale == 1.20 and math.abs(clock.point[4] * clock.scale + 26) < 0.001
+    and zone.point[4] == -74, "a late clock grows without crowding the calendar or zone name")
 mail:Show()
 mail.hooks.OnShow()
-assert(zone.point[4] == -92, "the zone name makes room for new mail")
-assert(mail.MailIcon.width == 18 and mail.MailIcon.height == 18 and mail.MailIcon.point[2] == mail,
+assert(zone.point[4] == -96, "the zone name makes room for new mail")
+assert(mail.MailIcon.width == 16 and mail.MailIcon.height == 16 and mail.MailIcon.point[2] == mail,
     "the mail artwork shrinks once and stays centered after refresh")
 mail:Hide()
 mail.hooks.OnHide()
-assert(zone.point[4] == -70 and clock.scale == 1.10)
+assert(zone.point[4] == -74 and clock.scale == 1.20)
 GameTimeFrame.point = nil
 MinimapCluster.hooks.SetHeaderUnderneath()
 assert(GameTimeFrame.point[2] == header, "Edit Mode must not pull pieces out of the bar")
