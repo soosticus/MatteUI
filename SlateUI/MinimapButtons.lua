@@ -36,6 +36,13 @@ local function restorePoints(region, points)
     end
 end
 
+-- Whether the region's first anchor is exactly this one.
+local function anchoredAt(region, point, relative, relativePoint, x, y)
+    local oldPoint, oldRelative, oldRelativePoint, oldX, oldY = region:GetPoint(1)
+    return oldPoint == point and oldRelative == relative and oldRelativePoint == relativePoint
+        and oldX == x and oldY == y
+end
+
 local function styleLauncher(record)
     if not record.icon then return end
     for _, decoration in ipairs(record.decorations) do
@@ -46,10 +53,9 @@ local function styleLauncher(record)
         end
     end
     local icon = record.icon.region
-    local point, relative, relativePoint, x, y = icon:GetPoint(1)
     local sizeChanged = icon:GetWidth() ~= iconSize or icon:GetHeight() ~= iconSize
-    local pointChanged = icon:GetNumPoints() ~= 1 or point ~= "CENTER" or relative ~= record.button
-        or relativePoint ~= "CENTER" or x ~= 0 or y ~= 0
+    local pointChanged = icon:GetNumPoints() ~= 1
+        or not anchoredAt(icon, "CENTER", record.button, "CENTER", 0, 0)
     if record.icon.styled then
         if sizeChanged then
             record.icon.width, record.icon.height = icon:GetWidth(), icon:GetHeight()
@@ -74,8 +80,7 @@ end
 
 local function positionButton(record)
     local button = record.button
-    local point, relative, relativePoint, x, y = button:GetPoint(1)
-    if point ~= "CENTER" or relative ~= record.slot or relativePoint ~= "CENTER" or x ~= 0 or y ~= 0 then
+    if not anchoredAt(button, "CENTER", record.slot, "CENTER", 0, 0) then
         rememberExternalPosition(record)
         button:ClearAllPoints()
         button:SetPoint("CENTER", record.slot, "CENTER", 0, 0)
@@ -227,8 +232,7 @@ local function placeSlot(record, container, size, point, x, y)
             slot.overlay:SetFrameLevel(level + 10)
         end
     end
-    local oldPoint, relative, relativePoint, oldX, oldY = slot:GetPoint(1)
-    if oldPoint ~= point or relative ~= container or relativePoint ~= point or oldX ~= x or oldY ~= y then
+    if not anchoredAt(slot, point, container, point, x, y) then
         slot:ClearAllPoints()
         slot:SetPoint(point, container, point, x, y)
     end
@@ -393,11 +397,11 @@ local function refresh()
     redraw()
 end
 
-local function makePageButton(text, point, x, onClick)
+local function makePageButton(text, point, x, y, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     button:SetSize(50, 20)
     button:SetFrameLevel(panel:GetFrameLevel() + 5)
-    button:SetPoint(point, panel, point, x, 7)
+    button:SetPoint(point, panel, point, x, y)
     button:SetText(text)
     button:SetScript("OnClick", onClick)
     return button
@@ -480,17 +484,15 @@ local function createDrawer()
     panel:SetScript("OnHide", function()
         if arranging then setArranging(false) end
     end)
-    previousButton = makePageButton("Prev", "BOTTOMLEFT", 8, function()
+    previousButton = makePageButton("Prev", "BOTTOMLEFT", 8, 31, function()
         page = page - 1
         redraw()
     end)
-    nextButton = makePageButton("Next", "BOTTOMRIGHT", -8, function()
+    nextButton = makePageButton("Next", "BOTTOMRIGHT", -8, 31, function()
         page = page + 1
         redraw()
     end)
-    previousButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, 31)
-    nextButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 31)
-    arrangeButton = makePageButton("Arrange", "BOTTOM", 0, function() setArranging(not arranging) end)
+    arrangeButton = makePageButton("Arrange", "BOTTOM", 0, 7, function() setArranging(not arranging) end)
     arrangeButton:SetSize(80, 20)
     pageLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pageLabel:SetPoint("BOTTOM", panel, "BOTTOM", 0, 36)
