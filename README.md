@@ -1,20 +1,18 @@
 # SlateUI
 
-An experimental WoW addon for a cohesive matte UI. The standard layout puts a square minimap at the bottom center, with action bars extending to either side. It does not move or skin chat, so chat addons such as Chattynator keep control of it. It includes a Django-inspired green palette (an approximation, not the verified Django Born Again palette), Graphite and Midnight themes, plus color pickers for the background, border and accent.
+An experimental WoW addon for a cohesive matte UI, built for the **WoW Forever** client (interface `16001`). The standard layout puts a square minimap at the bottom center, with action bars extending to either side. It does not move or skin chat, so chat addons such as Chattynator keep control of it. It includes a Django-inspired green palette (an approximation, not the verified Django Born Again palette), Graphite and Midnight themes, class-color presets, plus color pickers for the background, border and accent.
+
+The addon's behavior is covered by mocked tests only; it has not yet been fully verified in game. See the [changelog](CHANGELOG.md) for what each release contains.
 
 ## Install
 
-Copy the `SlateUI` folder into your WoW client's `Interface/AddOns` folder and restart the game. The TOC targets WoW Forever 1.60.1 (interface `16001`). After a game update, the interface number can be checked with `/run print(GetBuildInfo())`; it is the fourth value. The addon's in-game behavior has not yet been verified.
+**CurseForge:** install SlateUI with the CurseForge app, or download the zip from the project's Files tab and extract the `SlateUI` folder into `World of Warcraft/<client>/Interface/AddOns`.
 
-### Development install (Linux)
+**Manually from source:** copy the `SlateUI` folder of this repository into your client's `Interface/AddOns` folder and restart the game. Source checkouts show the version as `@project-version@`; packaged releases replace it with the release tag.
 
-Link the addon into your client's existing `AddOns` directory:
+The TOC targets WoW Forever 1.60.1 (interface `16001`). After a game update, the interface number can be checked with `/run print(GetBuildInfo())`; it is the fourth value.
 
-```sh
-./scripts/install.sh "/path/to/World of Warcraft/<client>/Interface/AddOns"
-```
-
-Edits in this workspace are immediately available through the link; use `/reload` in game or restart the client to load changes. Re-running the script is safe. It refuses to replace an existing addon or a different link; move any old installation yourself before running it. To uninstall the development link, remove only `SlateUI` from the chosen `AddOns` directory.
+## Usage
 
 Open **Settings → AddOns → SlateUI**, or use `/slate`, for settings grouped into Profiles, Layout, Colors, Text, Action bar rows, Minimap buttons and title bar, and Automations. There you can choose a theme, customize its colors, and set the minimap size from 120 to 360 UI units. The displayed map is limited to the available screen space without changing the saved size. The standard layout positions the Blizzard minimap, action bars, and stance/aura and pet bars (`/slate layout` reapplies it). By default, the left side holds Action Bar 1, Action Bar 2, then the stance/aura and pet bars (bottom to top), and the right side holds Action Bars 3, 4 and 5. A character with both stance and pet bars gets the pet bar above the stance bar. Change the order with the eight row dropdowns in settings; choosing a bar that is already placed swaps the two rows. Bars not assigned to a row, including Action Bar 6 by default, are left where Blizzard's Edit Mode puts them. Minimap size changes apply immediately while the layout is enabled, or after combat if necessary. Enable any additional bars you want to see in Blizzard's action-bar settings.
 
@@ -52,9 +50,37 @@ A full-width matte panel behind the action bars is as tall as the taller bar sid
 
 Rounded matte surfaces also cover action-button borders, the bag bar, the system menu bar, tooltips, common frames, and registered UI panels, including panels loaded later. The player cast bar (and the bar that replaces it in vehicles) sits in a matte panel with a flat fill in the theme's accent color: uninterruptible casts use the border color and interruptions turn red. Its glows and particles are removed; Blizzard still positions it, so move it with Edit Mode as usual. The experience and reputation bars get the same matte panel with flat fills: experience uses the accent color with your rested amount shown as a faded accent, reputation uses its standing color, and the segment marks become thin lines. A gold region past your current experience shows where turning in your completed quests would take the bar. When your pet earns experience, a thick line along the bottom of the experience bar shows its progress, and hovering the experience bar replaces its tooltip with one line of text on the bar: experience, rested amount and bonus, completed-quest experience, and pet experience. Inside windows, the template art is swapped for flat palette colors: frame borders, stone and marble backgrounds, portraits, title streaks and the race and class backdrops on the Character window are removed. Thin outlines in the theme's border color take the place of the old borders: inset panels and inner panes get a rounded outline, and dividers and scroll-list separators become 1px lines. Section headers and alternating rows become faint fills, window tabs become single rounded matte shapes that open toward the window, with the selected tab brighter and outlined in the accent color, side tabs (such as the Character window's mode tabs) are fitted to their buttons as rounded shapes with a thin outline, the selected one in the accent color, the Character window's stat tabs get rounded outlines, the rock strip behind the level and class line becomes a faint flat accent band with an accent-tinted pane toggle arrow, the model zoom and rotate buttons become rounded matte buttons with accent icons, expandable section headers (reputation, skills) become rounded accent bars with accent-tinted expand icons, reputation and skill progress bars get a matte rounded track with a flat fill (skills in the accent color, reputation in its standing color), scroll bars become flat tracks and thumbs, the close button becomes a plain "x", and equipment and bag slots match the action buttons. Rows in scrolling lists are skinned as they appear, and windows are re-checked each time they open. Window art that uses unrecognized textures is left alone, and third-party addon windows are not specifically supported. The remaining Blizzard UI, ultrawide layout, and actual in-game behavior still need further work and validation. The rounded textures in `SlateUI/Media/Textures` are generated by `python3 scripts/make_textures.py`.
 
-## Validation
+## Development
 
-Run `luac -p` on each Lua file in `SlateUI`, `lua tests/minimap_buttons_test.lua`, `lua tests/gossip_test.lua`, `lua tests/layerswap_test.lua`, `lua tests/fonts_test.lua`, `lua tests/batch_craft_test.lua`, `lua tests/cast_bar_test.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
+### Development install (Linux)
+
+Link the addon into your client's existing `AddOns` directory:
+
+```sh
+./scripts/install.sh "/path/to/World of Warcraft/<client>/Interface/AddOns"
+```
+
+Edits in this workspace are immediately available through the link; use `/reload` in game or restart the client to load changes. Re-running the script is safe. It refuses to replace an existing addon or a different link; move any old installation yourself before running it. To uninstall the development link, remove only `SlateUI` from the chosen `AddOns` directory.
+
+### Validation
+
+Run the syntax check and the mocked tests from the repository root (GitHub Actions runs the same checks on every push and pull request):
+
+```sh
+for f in SlateUI/*.lua; do luac5.1 -p "$f"; done
+for t in tests/*_test.lua; do lua5.1 "$t"; done
+./tests/install_test.sh
+```
+
+The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
+
+### Releasing
+
+Releases are packaged by the [BigWigs packager](https://github.com/BigWigsMods/packager) when a `v*` tag is pushed. See [docs/RELEASING.md](docs/RELEASING.md) for the one-time CurseForge setup and the release steps, and [docs/curseforge.md](docs/curseforge.md) for the CurseForge project description.
+
+## Feedback
+
+Report bugs and suggestions at <https://github.com/soosticus/SlateUI/issues>.
 
 ## License
 
