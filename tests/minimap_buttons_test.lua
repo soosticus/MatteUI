@@ -80,16 +80,12 @@ C_Timer = {
     After = function(_, callback) callback() end,
 }
 Settings = { VarType = { Boolean = "boolean", Number = "number" } }
-MinimalSliderWithSteppersMixin = { Label = { Right = "right" } }
-function Settings.CreateSliderOptions() return { SetLabelFormatter = function() end } end
-function Settings.CreateSlider() end
 function Settings.RegisterProxySetting(_, key, _, _, _, getter, setter)
     local setting = { getter = getter, setter = setter }
     function setting:SetValue(value) self.setter(value) end
     settings[key] = setting
     return setting
 end
-function Settings.CreateCheckbox(_, setting) setting.checkbox = true end
 
 UIParent = CreateFrame("Frame", "UIParent")
 Minimap = CreateFrame("Minimap", "Minimap", UIParent)
@@ -155,7 +151,13 @@ end
 local surfaceShown = {}
 local divider
 local addon = {
-    Surface = surface, Border = surface,
+    Surface = surface, Border = surface, CreateSlider = function() end,
+    CreateCheckbox = function(_, variable, key, _, _, onChange)
+        settings[variable] = { checkbox = true, SetValue = function(_, value)
+            SlateUIDB[key] = value
+            onChange(value)
+        end }
+    end,
     ShowSurface = function(record, shown) surfaceShown[#surfaceShown + 1] = shown end,
     CreateBottomDivider = function(parent)
         divider = CreateFrame("Texture", nil, parent)

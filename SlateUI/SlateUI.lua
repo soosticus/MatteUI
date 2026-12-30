@@ -672,6 +672,24 @@ local function promptName(label, entries, save)
     if not dialog then print("|cffff8080SlateUI:|r Couldn't open the name dialog.") end
 end
 
+-- A checkbox for an account-wide SlateUIDB flag that defaults to on; onChange runs after the value is saved.
+function addon.CreateCheckbox(category, variable, key, label, tooltip, onChange)
+    local setting = Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, label, true,
+        function() return SlateUIDB[key] end, function(value)
+            SlateUIDB[key] = value
+            if onChange then onChange(value) end
+        end)
+    Settings.CreateCheckbox(category, setting, tooltip)
+    return setting
+end
+
+-- A slider whose value label is drawn by formatLabel(value).
+function addon.CreateSlider(category, setting, minimum, maximum, step, formatLabel, tooltip)
+    local options = Settings.CreateSliderOptions(minimum, maximum, step)
+    options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, formatLabel)
+    return Settings.CreateSlider(category, setting, options, tooltip)
+end
+
 local function registerProfileControls(category, categoryLayout, apply)
     local profiles = SlateUIDB.layoutProfiles
     local setting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT_PROFILE",
@@ -745,12 +763,9 @@ local function createSettings()
             layoutProfile.minimapSize = value
             if addon.IsLayoutEnabled() then applyLayout() end
         end)
-    local sliderOptions = Settings.CreateSliderOptions(120, 360, 10)
-    sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+    addon.CreateSlider(category, sizeSetting, 120, 360, 10, function(value)
         return string.format("%d", math.floor(value + 0.5))
-    end)
-    Settings.CreateSlider(category, sizeSetting, sliderOptions,
-        "Size in UI units. Changes made in combat apply afterwards."):SetParentInitializer(layoutControl, addon.IsLayoutEnabled)
+    end, "Size in UI units. Changes made in combat apply afterwards."):SetParentInitializer(layoutControl, addon.IsLayoutEnabled)
 
     section("Colors")
     local matchSetting = Settings.RegisterProxySetting(category, "SLATEUI_MATCH_PROFILE_THEME", Settings.VarType.Boolean,

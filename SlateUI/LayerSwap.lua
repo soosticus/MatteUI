@@ -135,13 +135,9 @@ end
 
 function integration.RegisterSettings(category)
     if not loaded() then return end
-    local setting = Settings.RegisterProxySetting(category, "SLATEUI_LAYERSWAP", Settings.VarType.Boolean,
-        "LayerSwap in the minimap title bar", true, function() return SlateUIDB.layerSwap end, function(value)
-            SlateUIDB.layerSwap = value
-            addon.MinimapHeader.Refresh()
-        end)
-    Settings.CreateCheckbox(category, setting,
-        "Add a layer swap button to the title bar and hide LayerSwap's floating bar.")
+    addon.CreateCheckbox(category, "SLATEUI_LAYERSWAP", "layerSwap", "LayerSwap in the minimap title bar",
+        "Add a layer swap button to the title bar and hide LayerSwap's floating bar.",
+        function() addon.MinimapHeader.Refresh() end)
 end
 
 function integration.Initialize()

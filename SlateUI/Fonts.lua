@@ -159,12 +159,9 @@ function Fonts.RegisterSettings(category)
             SlateUIDB.fontScale = value / 100
             Fonts.Apply()
         end)
-    local sliderOptions = Settings.CreateSliderOptions(minScale * 100, maxScale * 100, 5)
-    sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+    addon.CreateSlider(category, sizeSetting, minScale * 100, maxScale * 100, 5, function(value)
         return string.format("%d%%", math.floor(value + 0.5))
-    end)
-    Settings.CreateSlider(category, sizeSetting, sliderOptions,
-        "Size of the same text the font choice applies to. /reload afterwards to update all of it.")
+    end, "Size of the same text the font choice applies to. /reload afterwards to update all of it.")
 
     initializer.customMenuGenerator = function(_, rootDescription)
         rootDescription:SetScrollMode(400)

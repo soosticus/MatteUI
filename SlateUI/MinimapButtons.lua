@@ -535,26 +535,17 @@ local function applyEnabled()
     end
 end
 
-function drawer.SetEnabled(value)
-    SlateUIDB.collectButtons = value
-    applyEnabled()
-end
-
 function drawer.RegisterSettings(category)
-    local setting = Settings.RegisterProxySetting(category, "SLATEUI_COLLECT_BUTTONS", Settings.VarType.Boolean,
-        "Collect minimap buttons", true, function() return SlateUIDB.collectButtons end, drawer.SetEnabled)
-    Settings.CreateCheckbox(category, setting,
-        "Collect addon launcher buttons in a drawer on the minimap. Disable to return them to their original positions.")
+    addon.CreateCheckbox(category, "SLATEUI_COLLECT_BUTTONS", "collectButtons", "Collect minimap buttons",
+        "Collect addon launcher buttons in a drawer on the minimap. Disable to return them to their original positions.",
+        applyEnabled)
 
     local delaySetting = Settings.RegisterProxySetting(category, "SLATEUI_DRAWER_DELAY", Settings.VarType.Number,
         "Button drawer close delay", defaultDelay, function() return SlateUIDB.drawerDelay end,
         function(value) SlateUIDB.drawerDelay = value end)
-    local options = Settings.CreateSliderOptions(minDelay, maxDelay, 0.5)
-    options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+    addon.CreateSlider(category, delaySetting, minDelay, maxDelay, 0.5, function(value)
         return string.format("%.1f s", value)
-    end)
-    Settings.CreateSlider(category, delaySetting, options,
-        "Seconds the minimap button drawer stays open after the mouse leaves it.")
+    end, "Seconds the minimap button drawer stays open after the mouse leaves it.")
 end
 
 function drawer.Initialize()

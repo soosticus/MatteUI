@@ -14,10 +14,7 @@ local function sellJunk()
 end
 
 function junk.RegisterSettings(category)
-    local setting = Settings.RegisterProxySetting(category, "SLATEUI_AUTO_SELL_JUNK", Settings.VarType.Boolean,
-        "Sell junk automatically", true, function() return SlateUIDB.autoSellJunk end,
-        function(value) SlateUIDB.autoSellJunk = value end)
-    Settings.CreateCheckbox(category, setting,
+    addon.CreateCheckbox(category, "SLATEUI_AUTO_SELL_JUNK", "autoSellJunk", "Sell junk automatically",
         "Sell all junk when you open a vendor. Hold Shift while opening the vendor to keep it.")
 end
 

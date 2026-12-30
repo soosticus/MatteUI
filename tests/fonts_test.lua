@@ -41,15 +41,12 @@ function LibStub(_, silent)
 end
 
 Settings = { VarType = { String = "string", Number = "number" } }
-MinimalSliderWithSteppersMixin = { Label = { Right = "right" } }
 local registered, initializer, getOptions = {}, {}, nil
 function Settings.RegisterProxySetting(_, key, _, _, _, getter, setter)
     registered[key] = { GetValue = getter, SetValue = function(_, value) setter(value) end }
     return registered[key]
 end
 function Settings.CreateDropdown(_, _, options) getOptions = options return initializer end
-function Settings.CreateSliderOptions() return { SetLabelFormatter = function() end } end
-function Settings.CreateSlider() end
 function Settings.CreateControlTextContainer()
     local data = {}
     return {
@@ -65,7 +62,7 @@ local icons = register("AddonIconFont", fontObject("Interface\\AddOns\\Other\\ic
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 SlateUIDB = {}
 
-local addon = {}
+local addon = { CreateSlider = function() end }
 local locale = "enUS"
 function GetLocale() return locale end
 assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", addon)

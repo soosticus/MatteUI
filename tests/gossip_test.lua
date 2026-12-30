@@ -17,14 +17,11 @@ C_GossipInfo = {
     SelectOption = function(id) selected[#selected + 1] = id end,
     SelectOptionByIndex = function(index) selected[#selected + 1] = "index" .. index end,
 }
-Settings = {
-    VarType = { Boolean = "boolean" },
-    RegisterProxySetting = function(_, _, _, _, _, getter, setter) return { getter = getter, setter = setter } end,
-    CreateCheckbox = function(_, created) setting = created end,
-}
-
 SlateUIDB = {}
 local addon = {}
+function addon.CreateCheckbox(_, _, key)
+    setting = { getter = function() return SlateUIDB[key] end, setter = function(value) SlateUIDB[key] = value end }
+end
 assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
 addon.Gossip.Initialize()
 addon.Gossip.RegisterSettings({})

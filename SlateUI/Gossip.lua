@@ -37,10 +37,7 @@ local function selectOnlyOption()
 end
 
 function gossip.RegisterSettings(category)
-    local setting = Settings.RegisterProxySetting(category, "SLATEUI_AUTO_GOSSIP", Settings.VarType.Boolean,
-        "Auto-select single dialog option", true, function() return SlateUIDB.autoGossip end,
-        function(value) SlateUIDB.autoGossip = value end)
-    Settings.CreateCheckbox(category, setting,
+    addon.CreateCheckbox(category, "SLATEUI_AUTO_GOSSIP", "autoGossip", "Auto-select single dialog option",
         "When an NPC offers one dialog option and no quests, choose it. Never sets your hearthstone. Hold Shift while talking to read the dialog instead.")
 end
 

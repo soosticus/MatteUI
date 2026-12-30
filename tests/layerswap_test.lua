@@ -37,11 +37,7 @@ assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
 SlateUIDB = {}
 local installed, settings = false, 0
 C_AddOns = { IsAddOnLoaded = function(name) return installed and name == "LayerSwap" end }
-Settings = {
-    VarType = {},
-    RegisterProxySetting = function() settings = settings + 1 end,
-    CreateCheckbox = function() end,
-}
+function addon.CreateCheckbox() settings = settings + 1 end
 addon.LayerSwap.Initialize()
 addon.LayerSwap.RegisterSettings({})
 assert(SlateUIDB.layerSwap == nil and not tick and settings == 0, "nothing happens without LayerSwap")

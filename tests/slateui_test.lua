@@ -245,6 +245,11 @@ setting("LAYOUT"):SetValue("off")
 assert(defaultLayout.layout == false and not parented[setting("MINIMAP_SIZE")](),
     "turning the layout off disables its settings")
 assert(setting("COLLECT_BUTTONS").control == "checkbox" and not setting("COLLECT_BUTTONS"):GetValue())
+setting("AUTO_SELL_JUNK"):SetValue(false)
+assert(SlateUIDB.autoSellJunk == false and setting("AUTO_SELL_JUNK").default == true
+    and setting("AUTO_SELL_JUNK").valueType == "boolean", "checkboxes save their account-wide flag")
+setting("AUTO_SELL_JUNK"):SetValue(true)
+assert(setting("FONT_SCALE").options.min == 80 and setting("FONT_SCALE").options.formatter(105) == "105%")
 local function hasTheme(id)
     for _, option in ipairs(setting("THEME").options()) do
         if option.value == id then return true end
