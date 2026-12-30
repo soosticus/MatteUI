@@ -1,0 +1,26 @@
+name: Package and release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # CurseForge API token, stored as a repository secret.
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      # Provided automatically by GitHub; used to publish the GitHub release.
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Clone project
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Package and release
+        uses: BigWigsMods/packager@v2
