@@ -332,6 +332,7 @@ local function createSettings()
     local colorSettings = {}
     addon.ButtonDrawer.RegisterSettings(category)
     addon.Gossip.RegisterSettings(category)
+    addon.LayerSwap.RegisterSettings(category)
     layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.Boolean,
         "Standard layout", false, function() return not not SlateUIDB.layout end, function(value)
             SlateUIDB.layout = value
@@ -450,6 +451,7 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         makePanel()
         addon.ButtonDrawer.Initialize()
         addon.Gossip.Initialize()
+        addon.LayerSwap.Initialize()
         settingsCategory = createSettings()
         skinFrames()
     elseif SlateUIDB and settingsCategory and event == "ADDON_LOADED" then

@@ -4,8 +4,10 @@
 ## Version: 0.1.0
 ## X-License: MIT
 ## SavedVariables: SlateUIDB
+## OptionalDeps: LayerSwap
 
 MinimapButtons.lua
 Gossip.lua
+LayerSwap.lua
 MinimapHeader.lua
 SlateUI.lua

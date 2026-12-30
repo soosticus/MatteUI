@@ -24,6 +24,8 @@ With the standard layout enabled, a title bar joined to the top of the minimap h
 
 The layout uses Blizzard's existing minimap and action buttons, including their bindings and combat behavior; it does not create replacement buttons. The square minimap reports its shape to compatible minimap-button addons. Disable other addons' minimap or action-bar positioning features before testing to avoid competing layouts. Leatrix Plus also provides unrelated features that SlateUI does not replace.
 
+If the LayerSwap addon is loaded (it is optional), the title bar also has a swap button, coloured for hosting or swapping, which turns into a stop button during a swap. Click to swap, Shift-click for LayerSwap's panel, right-click for its menu, and hover to see your layer, its number and the status. Its floating bar is hidden; turn off **LayerSwap in the minimap title bar** to get it back. SlateUI only forwards clicks to LayerSwap, so all of LayerSwap's limits still apply. Without LayerSwap, none of this appears.
+
 **Auto-select single dialog option** is on by default: when an NPC such as a banker or vendor offers exactly one dialog option and no quests, SlateUI chooses it. Hold Shift while talking to read the dialog instead, or turn the setting off. Locked options and innkeepers' "make this inn your home" option are left alone, and purchase confirmations still appear. Disable other addons' gossip automation to avoid conflicts.
 
 Addon minimap launchers are collected by default into a bar between the map and its title bar (under the map when the standard layout has not been applied). The bar shows as many as fit, and its last position is the **...** button. Hover over (or click) it to open a drawer with the rest; the drawer closes after the mouse leaves it (2 seconds by default, adjustable from 0.5 to 10 with **Button drawer close delay** in settings), and page controls appear when needed.
@@ -36,7 +38,7 @@ Matte surfaces cover the bottom area, action-button borders, tooltips, common fr
 
 ## Validation
 
-Run `luac -p` on each Lua file in `SlateUI`, `lua tests/minimap_buttons_test.lua`, `lua tests/gossip_test.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
+Run `luac -p` on each Lua file in `SlateUI`, `lua tests/minimap_buttons_test.lua`, `lua tests/gossip_test.lua`, `lua tests/layerswap_test.lua`, `lua tests/slateui_test.lua`, and `./tests/install_test.sh` for syntax and mocked behavior checks. The addon requires a real WoW client for visual, compatibility and combat-taint testing; it has not yet been tested in WoW Forever.
 
 ## License
 
