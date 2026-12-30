@@ -18,9 +18,7 @@ local barPanel, mapPanel, panelSides, panelScale
 local watchedBars = {}
 local media = "Interface\\AddOns\\SlateUI\\Media\\Textures\\"
 local pendingLayout = false
-local minimapHooked = false
-local windowHooked = false
-local barsHooked = false
+local hooked = {}
 local unpack = unpack or table.unpack
 
 function addon.Print(message) print("|cff80c9a0SlateUI:|r " .. message) end
@@ -164,12 +162,25 @@ function addon.SkinIconButton(button, icon)
     if normal and normal.SetAlpha then normal:SetAlpha(0) end
 end
 
+-- True the first time it is called for key, so each hook is installed once.
+local function firstHook(key)
+    if hooked[key] then return false end
+    hooked[key] = true
+    return true
+end
+
+local function hideArt(...)
+    for i = 1, select("#", ...) do
+        local texture = select(i, ...)
+        if texture and texture.SetAlpha then texture:SetAlpha(0) end
+    end
+end
+
 local function skinWindow(frame)
     if not frame or skinnedWindows[frame] or not frame.CreateTexture then return end
     skinnedWindows[frame] = true
     addSurface(frame, nil, nil, 0.97)
-    if frame.Bg and frame.Bg.SetAlpha then frame.Bg:SetAlpha(0) end
-    if frame.NineSlice and frame.NineSlice.SetAlpha then frame.NineSlice:SetAlpha(0) end
+    hideArt(frame.Bg, frame.NineSlice)
     if not (frame.GetObjectType and frame:GetObjectType() == "GameTooltip") then addon.Windows.Skin(frame) end
 end
 
@@ -191,13 +202,6 @@ local microButtons = {
     "LFDMicroButton", "CollectionsMicroButton", "EJMicroButton", "HelpMicroButton",
     "StoreMicroButton", "MainMenuMicroButton",
 }
-
-local function hideArt(...)
-    for i = 1, select("#", ...) do
-        local texture = select(i, ...)
-        if texture then texture:SetAlpha(0) end
-    end
-end
 
 local function skinMenuBar(bar)
     if not bar or skinnedWindows[bar] then return end
@@ -234,8 +238,7 @@ local function skinMenuBars()
             hideArt(button:GetNormalTexture(), button:GetPushedTexture())
         end
     end
-    if BagsBar and BagsBar.UpdateDividers and hooksecurefunc and not skinnedButtons[BagsBar] then
-        skinnedButtons[BagsBar] = true
+    if BagsBar and BagsBar.UpdateDividers and hooksecurefunc and firstHook("bagDividers") then
         hooksecurefunc(BagsBar, "UpdateDividers", hideBagDividers)
         if BagsBar.HorizontalDividersPool then hideBagDividers() end
     end
@@ -265,12 +268,8 @@ local function skinFrames()
     skinMenuBars()
     addon.CastBar.Skin()
     addon.StatusBars.Skin()
-    if MainActionBar then
-        if MainActionBar.BorderArt then MainActionBar.BorderArt:SetAlpha(0) end
-        if MainActionBar.EndCaps then MainActionBar.EndCaps:SetAlpha(0) end
-    end
-    if not windowHooked and hooksecurefunc then
-        windowHooked = true
+    if MainActionBar then hideArt(MainActionBar.BorderArt, MainActionBar.EndCaps) end
+    if hooksecurefunc and firstHook("ShowUIPanel") then
         hooksecurefunc("ShowUIPanel", function(frame)
             if frame and not InCombatLockdown() then
                 skinWindow(frame)
@@ -604,11 +603,8 @@ local function applyLayout()
     if container and container.PlayerCoords then
         moveFrame(container.PlayerCoords, "BOTTOM", Minimap, "BOTTOM", 0, 4)
     end
-    if not minimapHooked then
-        minimapHooked = true
-        if hooksecurefunc and MinimapCluster.UpdateMinimapConfig then
-            hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", squareMinimap)
-        end
+    if hooksecurefunc and MinimapCluster.UpdateMinimapConfig and firstHook("UpdateMinimapConfig") then
+        hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", squareMinimap)
     end
     addon.MinimapHeader.Apply()
     _G.GetMinimapShape = function() return "SQUARE" end
@@ -618,8 +614,7 @@ local function applyLayout()
         if barFrames[value] then configureBar(_G[barFrames[value]]) end
     end
     arrangeBars()
-    if not barsHooked and hooksecurefunc and EditModeManagerFrame then
-        barsHooked = true
+    if hooksecurefunc and EditModeManagerFrame and firstHook("barPositions") then
         for _, method in ipairs({ "UpdateBottomActionBarPositions", "UpdateRightActionBarPositions" }) do
             if EditModeManagerFrame[method] then hooksecurefunc(EditModeManagerFrame, method, restackBars) end
         end
@@ -911,20 +906,22 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         settingsCategory = createSettings()
         addon.Fonts.Apply()
         skinFrames()
-    elseif SlateUIDB and settingsCategory and event == "ADDON_LOADED" then
-        addon.Fonts.Apply()
-        if not InCombatLockdown() then skinFrames() end
-        if name == "Blizzard_TimeManager" then addon.MinimapHeader.Refresh() end
-    elseif SlateUIDB and settingsCategory and event == "PLAYER_ENTERING_WORLD" then
-        addon.Fonts.Apply()
-        if not InCombatLockdown() then skinFrames() end
-        if addon.IsLayoutEnabled() then applyLayout() end
-    elseif SlateUIDB and settingsCategory and (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") then
-        if addon.IsLayoutEnabled() then applyLayout() end
-    elseif SlateUIDB and settingsCategory and event == "UPDATE_SHAPESHIFT_FORMS" then
-        restackBars()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if settingsCategory then skinFrames() end
         if pendingLayout then applyLayout() end
+    elseif not settingsCategory then
+        return
+    elseif event == "ADDON_LOADED" then
+        addon.Fonts.Apply()
+        if not InCombatLockdown() then skinFrames() end
+        if name == "Blizzard_TimeManager" then addon.MinimapHeader.Refresh() end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        addon.Fonts.Apply()
+        if not InCombatLockdown() then skinFrames() end
+        if addon.IsLayoutEnabled() then applyLayout() end
+    elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
+        if addon.IsLayoutEnabled() then applyLayout() end
+    elseif event == "UPDATE_SHAPESHIFT_FORMS" then
+        restackBars()
     end
 end)
