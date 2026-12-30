@@ -85,7 +85,7 @@ local addon = { Surface = noOp, IsLayoutEnabled = function() return true end,
     GetAccentColor = function() return 0.4, 0.8, 0.6 end }
 assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
-addon.InitializeBatchCraft()
+addon.BatchCraft.Initialize()
 local function cast(event, guid, spell)
     frames[1]:OnEvent("UNIT_SPELLCAST_" .. event, "player", guid, spell or 42)
 end

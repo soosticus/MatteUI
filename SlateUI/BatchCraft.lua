@@ -1,5 +1,8 @@
 local _, addon = ...
 
+local batchCraft = {}
+addon.BatchCraft = batchCraft
+
 local width, padding = 250, 4
 local batch, indicator, progress, text
 local ticks, tickCount = {}, nil
@@ -8,6 +11,11 @@ local editControl
 local function formatTime(seconds)
     local rounded = math.ceil(seconds)
     return string.format("%d:%02d", math.floor(rounded / 60), rounded % 60)
+end
+
+local function paintProgress()
+    local r, g, b = addon.GetAccentColor()
+    progress:SetStatusBarColor(r, g, b, 0.35)
 end
 
 local function update()
@@ -21,8 +29,7 @@ local function update()
         fraction = math.max(0, 1 - castRemaining / batch.duration)
     end
     progress:SetValue(batch.completed + fraction)
-    local r, g, b = addon.GetAccentColor()
-    progress:SetStatusBarColor(r, g, b, 0.35)
+    paintProgress()
     text:SetFormattedText("Crafting %d/%d   %s left / ~%s total", batch.completed + 1, batch.count,
         formatTime(remaining), formatTime(now - batch.started + remaining))
 end
@@ -82,8 +89,7 @@ local function show(control)
     else
         setMilestones(5)
         progress:SetValue(2.5)
-        local r, g, b = addon.GetAccentColor()
-        progress:SetStatusBarColor(r, g, b, 0.35)
+        paintProgress()
         text:SetText("Batch crafting (drag to move)")
     end
     indicator:Show()
@@ -113,7 +119,7 @@ local function trackRequest(recipe, count)
     end
 end
 
-function addon.InitializeBatchCraft()
+function batchCraft.Initialize()
     if editControl then return end
     editControl = addon.EditMode.Register({
         id = "batchCraft",
