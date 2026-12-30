@@ -57,7 +57,7 @@ local function setMilestones(count)
 end
 
 local function anchorDefault(frame, scale)
-    local header = addon.IsLayoutEnabled() and SlateUIMinimapHeader
+    local header = addon.IsLayoutEnabled() and MatteUIMinimapHeader
     if header then
         frame:SetPoint("BOTTOM", header, "TOP", 0, 10 / scale)
     else
@@ -123,7 +123,7 @@ function batchCraft.Initialize()
     if editControl then return end
     editControl = addon.EditMode.Register({
         id = "batchCraft",
-        title = "SlateUI Batch Crafting",
+        title = "MatteUI Batch Crafting",
         create = createIndicator,
         anchorDefault = anchorDefault,
         onEditModeChanged = function(active, control)

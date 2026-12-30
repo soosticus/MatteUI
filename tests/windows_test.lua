@@ -85,7 +85,7 @@ function addon.SkinIconButton(button, icon) iconButtons[#iconButtons + 1] = { bu
 local acquired
 ScrollUtil = { AddAcquiredFrameCallback = function(box, callback) acquired = { box, callback } end }
 
-assert(loadfile("SlateUI/Windows.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/Windows.lua"))("MatteUI", addon)
 local W = addon.Windows
 
 assert(W.Classify("UI-Character-Info-General-BG")[2] == "hide")

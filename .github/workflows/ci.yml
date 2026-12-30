@@ -19,7 +19,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.1
 
       - name: Check syntax
-        run: for f in SlateUI/*.lua; do luac5.1 -p "$f"; done
+        run: for f in MatteUI/*.lua; do luac5.1 -p "$f"; done
 
       - name: Run tests
         run: |

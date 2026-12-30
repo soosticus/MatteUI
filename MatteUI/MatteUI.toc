@@ -1,13 +1,13 @@
 ## Interface: 16001
-## Title: SlateUI
+## Title: MatteUI
 ## Notes: A flat, customizable bottom layout and window skin.
 ## Version: @project-version@
 ## Author: soosticus
-## IconTexture: Interface\AddOns\SlateUI\Media\Icon
+## IconTexture: Interface\AddOns\MatteUI\Media\Icon
 ## X-License: MIT
-## X-Website: https://github.com/soosticus/SlateUI
-## SavedVariables: SlateUIDB
-## SavedVariablesPerCharacter: SlateUICharacterDB
+## X-Website: https://github.com/soosticus/MatteUI
+## SavedVariables: MatteUIDB
+## SavedVariablesPerCharacter: MatteUICharacterDB
 ## OptionalDeps: LayerSwap, LibSharedMedia-3.0
 
 Fonts.lua
@@ -21,4 +21,4 @@ BatchCraft.lua
 CastBar.lua
 StatusBars.lua
 Windows.lua
-SlateUI.lua
+MatteUI.lua

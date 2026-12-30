@@ -110,7 +110,7 @@ end
 
 function header.Apply()
     if not bar then
-        bar = CreateFrame("Frame", "SlateUIMinimapHeader", MinimapCluster)
+        bar = CreateFrame("Frame", "MatteUIMinimapHeader", MinimapCluster)
         -- Keeps the bar out of the cluster's automatic resize bounds.
         bar.ignoreInLayout = true
         bar:SetHeight(height)

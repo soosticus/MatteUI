@@ -1,8 +1,8 @@
-# Releasing SlateUI
+# Releasing MatteUI
 
-SlateUI is packaged with the [BigWigs packager](https://github.com/BigWigsMods/packager)
+MatteUI is packaged with the [BigWigs packager](https://github.com/BigWigsMods/packager)
 (`release.sh`). Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds
-`SlateUI-<tag>-forever.zip` (the packager appends the non-retail game type), uploads it to CurseForge and attaches it to a GitHub release.
+`MatteUI-<tag>-forever.zip` (the packager appends the non-retail game type), uploads it to CurseForge and attaches it to a GitHub release.
 
 ## How versioning works
 
@@ -14,7 +14,7 @@ SlateUI is packaged with the [BigWigs packager](https://github.com/BigWigsMods/p
 - Tags decide the CurseForge release type: `v1.2.3` is a release, a tag containing
   `beta` (e.g. `v1.2.3-beta1`) is a beta, and one containing `alpha` is an alpha.
   While in-game behavior on WoW Forever is unverified, consider `-beta`/`-alpha` tags.
-- `.pkgmeta` flattens the `SlateUI/` folder into the zip root, excludes development
+- `.pkgmeta` flattens the `MatteUI/` folder into the zip root, excludes development
   files (tests, scripts, docs, workflows, README, workspace file) and uses
   `CHANGELOG.md` as the manual changelog (Markdown) on CurseForge and GitHub.
 
@@ -56,7 +56,7 @@ Things to check before the first release:
    (`libsharedmedia-3-0`) as an optional dependency, which the packager sets on each
    uploaded file.
 2. **Add the project ID to the TOC.** It is shown in the "About Project" box on the
-   CurseForge page. Add this line to `SlateUI/SlateUI.toc` below `## X-Website:`:
+   CurseForge page. Add this line to `MatteUI/MatteUI.toc` below `## X-Website:`:
 
    ```toc
    ## X-Curse-Project-ID: 123456
@@ -79,7 +79,7 @@ the workflow uses `CF_API_KEY` and `GITHUB_OAUTH`, which it still supports.
 
 ## Release steps
 
-1. Make sure `main` is green: syntax checks and tests (`for f in SlateUI/*.lua; do
+1. Make sure `main` is green: syntax checks and tests (`for f in MatteUI/*.lua; do
    luac5.1 -p "$f"; done`, `lua5.1 tests/<name>_test.lua` for every test, and
    `./tests/install_test.sh`). The CI workflow runs the same checks.
 2. Update `CHANGELOG.md`: move the entries under `[Unreleased]` into a new
@@ -88,7 +88,7 @@ the workflow uses `CF_API_KEY` and `GITHUB_OAUTH`, which it still supports.
 3. Create an annotated tag on that commit and push it:
 
    ```sh
-   git tag -a vX.Y.Z -m "SlateUI vX.Y.Z"
+   git tag -a vX.Y.Z -m "MatteUI vX.Y.Z"
    git push origin main
    git push origin vX.Y.Z
    ```
@@ -107,5 +107,5 @@ curl -sLo .release/release.sh https://raw.githubusercontent.com/BigWigsMods/pack
 bash .release/release.sh -d    # -d skips uploading
 ```
 
-The package is created in `.release/SlateUI/` (and `.release/SlateUI-<version>.zip`
+The package is created in `.release/MatteUI/` (and `.release/MatteUI-<version>.zip`
 when `zip` is installed). `.release/` is ignored by git.

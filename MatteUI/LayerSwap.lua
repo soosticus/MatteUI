@@ -113,7 +113,7 @@ local function createButton(parent)
 end
 
 local function available()
-    return SlateUIDB.layerSwap and source() ~= nil
+    return MatteUIDB.layerSwap and source() ~= nil
 end
 
 -- Places the button from the left of the title bar and returns the width it takes up.
@@ -135,14 +135,14 @@ end
 
 function integration.RegisterSettings(category)
     if not loaded() then return end
-    addon.CreateCheckbox(category, "SLATEUI_LAYERSWAP", "layerSwap", "LayerSwap in the minimap title bar",
+    addon.CreateCheckbox(category, "MATTEUI_LAYERSWAP", "layerSwap", "LayerSwap in the minimap title bar",
         "Add a layer swap button to the title bar and hide LayerSwap's floating bar.",
         function() addon.MinimapHeader.Refresh() end)
 end
 
 function integration.Initialize()
     if not loaded() then return end
-    if SlateUIDB.layerSwap == nil then SlateUIDB.layerSwap = true end
+    if MatteUIDB.layerSwap == nil then MatteUIDB.layerSwap = true end
     if not C_Timer then return end
     local shown = false
     -- LayerSwap builds its bar at login, which can be after the title bar is first arranged.

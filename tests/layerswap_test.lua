@@ -32,19 +32,19 @@ local addon = {}
 local parent = new()
 local width = 0
 addon.MinimapHeader = { Refresh = function() width = addon.LayerSwap.Arrange(parent, 23) end }
-assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/LayerSwap.lua"))("MatteUI", addon)
 
-SlateUIDB = {}
+MatteUIDB = {}
 local installed, settings = false, 0
 C_AddOns = { IsAddOnLoaded = function(name) return installed and name == "LayerSwap" end }
 function addon.CreateCheckbox() settings = settings + 1 end
 addon.LayerSwap.Initialize()
 addon.LayerSwap.RegisterSettings({})
-assert(SlateUIDB.layerSwap == nil and not tick and settings == 0, "nothing happens without LayerSwap")
+assert(MatteUIDB.layerSwap == nil and not tick and settings == 0, "nothing happens without LayerSwap")
 installed = true
 addon.LayerSwap.Initialize()
 addon.LayerSwap.RegisterSettings({})
-assert(SlateUIDB.layerSwap and tick and settings == 1)
+assert(MatteUIDB.layerSwap and tick and settings == 1)
 addon.MinimapHeader.Refresh()
 assert(width == 0 and #buttons == 0, "nothing is added without LayerSwap")
 
@@ -109,7 +109,7 @@ id = "222-2 - Westfall"
 button.scripts.OnEnter(button)
 assert(lines[2] == "222-2 - Westfall" and toggles == 2 and not children[1].shown)
 
-SlateUIDB.layerSwap = false
+MatteUIDB.layerSwap = false
 addon.MinimapHeader.Refresh()
 assert(width == 0 and not button.shown)
 assert(LayerSwapMini.alpha == 1 and LayerSwapMini.mouse and not LayerSwapMini.shown,

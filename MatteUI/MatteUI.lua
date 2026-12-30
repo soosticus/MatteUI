@@ -16,13 +16,13 @@ local layoutSetting
 local layoutProfile, colorProfile
 local barPanel, mapPanel, panelSides, panelScale
 local watchedBars = {}
-local media = "Interface\\AddOns\\SlateUI\\Media\\Textures\\"
+local media = "Interface\\AddOns\\MatteUI\\Media\\Textures\\"
 local pendingLayout = false
 local hooked = {}
 local unpack = unpack or table.unpack
 
-function addon.Print(message) print("|cff80c9a0SlateUI:|r " .. message) end
-function addon.PrintError(message) print("|cffff8080SlateUI:|r " .. message) end
+function addon.Print(message) print("|cff80c9a0MatteUI:|r " .. message) end
+function addon.PrintError(message) print("|cffff8080MatteUI:|r " .. message) end
 
 local function copyColor(color)
     return { color[1], color[2], color[3] }
@@ -43,7 +43,7 @@ local customPrefix = "custom:"
 local function getTheme(id)
     if type(id) ~= "string" then return end
     if id:sub(1, #customPrefix) == customPrefix then
-        return SlateUIDB.customThemes[id:sub(#customPrefix + 1)]
+        return MatteUIDB.customThemes[id:sub(#customPrefix + 1)]
     end
     return themes[tonumber(id)] or classThemes[id]
 end
@@ -411,27 +411,27 @@ function addon.GetElementPlacement(id)
 end
 
 local function updateActivePalette()
-    if SlateUICharacterDB.matchProfileTheme then
+    if MatteUICharacterDB.matchProfileTheme then
         colorProfile = layoutProfile.palette
     else
-        if not SlateUICharacterDB.palette then SlateUICharacterDB.palette = copyPalette(layoutProfile.palette) end
-        colorProfile = SlateUICharacterDB.palette
+        if not MatteUICharacterDB.palette then MatteUICharacterDB.palette = copyPalette(layoutProfile.palette) end
+        colorProfile = MatteUICharacterDB.palette
     end
 end
 
 local function initializeProfiles()
-    SlateUICharacterDB = type(SlateUICharacterDB) == "table" and SlateUICharacterDB or {}
-    local legacy = type(SlateUIDB.colorProfiles) == "table" and SlateUIDB.colorProfiles or {}
-    if type(SlateUIDB.customThemes) ~= "table" then
-        SlateUIDB.customThemes = {}
+    MatteUICharacterDB = type(MatteUICharacterDB) == "table" and MatteUICharacterDB or {}
+    local legacy = type(MatteUIDB.colorProfiles) == "table" and MatteUIDB.colorProfiles or {}
+    if type(MatteUIDB.customThemes) ~= "table" then
+        MatteUIDB.customThemes = {}
         for name, palette in pairs(legacy) do
             if type(name) == "string" and name ~= "Default" and type(palette) == "table" then
-                SlateUIDB.customThemes[name] = copyPalette(palette)
+                MatteUIDB.customThemes[name] = copyPalette(palette)
             end
         end
     end
-    local defaultPalette = type(legacy.Default) == "table" and legacy.Default or SlateUIDB
-    local profiles = SlateUIDB.layoutProfiles
+    local defaultPalette = type(legacy.Default) == "table" and legacy.Default or MatteUIDB
+    local profiles = MatteUIDB.layoutProfiles
     if type(profiles) ~= "table" then profiles = {} end
     for name, profile in pairs(profiles) do
         if type(name) == "string" and name ~= "" and type(profile) == "table" then
@@ -440,28 +440,28 @@ local function initializeProfiles()
             profiles[name] = nil
         end
     end
-    if not profiles.Default then profiles.Default = copyLayout(SlateUIDB, defaultPalette) end
-    SlateUIDB.layoutProfiles = profiles
-    local name = SlateUICharacterDB.layout
+    if not profiles.Default then profiles.Default = copyLayout(MatteUIDB, defaultPalette) end
+    MatteUIDB.layoutProfiles = profiles
+    local name = MatteUICharacterDB.layout
     if type(name) ~= "string" or not profiles[name] then name = "Default" end
-    SlateUICharacterDB.layout = name
+    MatteUICharacterDB.layout = name
     layoutProfile = profiles[name]
-    local legacyName = SlateUICharacterDB.color
-    if SlateUICharacterDB.matchProfileTheme == nil then
+    local legacyName = MatteUICharacterDB.color
+    if MatteUICharacterDB.matchProfileTheme == nil then
         local override = legacyName ~= "Default" and legacy[legacyName]
-        SlateUICharacterDB.matchProfileTheme = type(override) ~= "table"
+        MatteUICharacterDB.matchProfileTheme = type(override) ~= "table"
         if type(override) == "table" then
-            SlateUICharacterDB.palette = copyPalette(override)
-            SlateUICharacterDB.palette.theme = customPrefix .. legacyName
+            MatteUICharacterDB.palette = copyPalette(override)
+            MatteUICharacterDB.palette.theme = customPrefix .. legacyName
         end
     end
     -- Other characters still need the old account palettes until they next log in.
-    SlateUICharacterDB.color = nil
-    local personal = SlateUICharacterDB.palette
-    SlateUICharacterDB.palette = type(personal) == "table" and copyPalette(personal) or nil
+    MatteUICharacterDB.color = nil
+    local personal = MatteUICharacterDB.palette
+    MatteUICharacterDB.palette = type(personal) == "table" and copyPalette(personal) or nil
     updateActivePalette()
-    SlateUIDB.layout, SlateUIDB.minimapSize, SlateUIDB.barSlots = nil, nil, nil
-    SlateUIDB.theme, SlateUIDB.background, SlateUIDB.border, SlateUIDB.accent = nil, nil, nil, nil
+    MatteUIDB.layout, MatteUIDB.minimapSize, MatteUIDB.barSlots = nil, nil, nil
+    MatteUIDB.theme, MatteUIDB.background, MatteUIDB.border, MatteUIDB.accent = nil, nil, nil, nil
 end
 
 local function sideBars(firstSlot)
@@ -491,7 +491,7 @@ end
 
 -- Top of the minimap stack (map, icon bar and title bar) in UIParent units.
 local function mapStackTop()
-    local header = SlateUIMinimapHeader
+    local header = MatteUIMinimapHeader
     local top = header and header:GetTop()
     if top then return top * header:GetEffectiveScale() / UIParent:GetEffectiveScale() end
     return Minimap:GetHeight() + 4
@@ -519,7 +519,7 @@ local function updateBarPanel()
     end
     if mapStackTop() + 4 > panelHeight then
         mapPanel:ClearAllPoints()
-        mapPanel:SetPoint("TOPLEFT", SlateUIMinimapHeader or Minimap, "TOPLEFT", -4, 4)
+        mapPanel:SetPoint("TOPLEFT", MatteUIMinimapHeader or Minimap, "TOPLEFT", -4, 4)
         mapPanel:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 4, panelHeight - 4)
         mapPanel:Show()
     else
@@ -670,11 +670,11 @@ local function promptName(label, entries, save)
     if not dialog then addon.PrintError("Couldn't open the name dialog.") end
 end
 
--- A checkbox for an account-wide SlateUIDB flag that defaults to on; onChange runs after the value is saved.
+-- A checkbox for an account-wide MatteUIDB flag that defaults to on; onChange runs after the value is saved.
 function addon.CreateCheckbox(category, variable, key, label, tooltip, onChange)
     local setting = Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, label, true,
-        function() return SlateUIDB[key] end, function(value)
-            SlateUIDB[key] = value
+        function() return MatteUIDB[key] end, function(value)
+            MatteUIDB[key] = value
             if onChange then onChange(value) end
         end)
     Settings.CreateCheckbox(category, setting, tooltip)
@@ -689,15 +689,15 @@ function addon.CreateSlider(category, setting, minimum, maximum, step, formatLab
 end
 
 local function registerProfileControls(category, categoryLayout, apply)
-    local profiles = SlateUIDB.layoutProfiles
-    local setting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT_PROFILE",
-        Settings.VarType.String, "Layout profile", "Default", function() return SlateUICharacterDB.layout end, function(name)
+    local profiles = MatteUIDB.layoutProfiles
+    local setting = Settings.RegisterProxySetting(category, "MATTEUI_LAYOUT_PROFILE",
+        Settings.VarType.String, "Layout profile", "Default", function() return MatteUICharacterDB.layout end, function(name)
             local profile = profiles[name]
             if not profile then
                 addon.PrintError("This profile no longer exists.")
                 return
             end
-            SlateUICharacterDB.layout = name
+            MatteUICharacterDB.layout = name
             apply(profile)
         end)
     local tooltip = "Selected for this character. Edits also affect characters using the same profile."
@@ -719,7 +719,7 @@ local function registerProfileControls(category, categoryLayout, apply)
 end
 
 local function createSettings()
-    local category, categoryLayout = Settings.RegisterVerticalLayoutCategory("SlateUI")
+    local category, categoryLayout = Settings.RegisterVerticalLayoutCategory("MatteUI")
     local colorSettings, slotSettings = {}, {}
     local sizeSetting, themeSetting
     local function section(name)
@@ -743,7 +743,7 @@ local function createSettings()
     end)
 
     section("Layout")
-    layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.String,
+    layoutSetting = Settings.RegisterProxySetting(category, "MATTEUI_LAYOUT", Settings.VarType.String,
         "Layout", "standard", function() return layoutProfile.layout or "off" end, function(value)
             layoutProfile.layout = value ~= "off" and value
             applyLayoutMode()
@@ -756,7 +756,7 @@ local function createSettings()
     end, "Standard puts a square minimap at the bottom center with the action, stance and pet bars beside it. "
         .. "Off leaves them to Blizzard's Edit Mode.")
 
-    sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_MINIMAP_SIZE", Settings.VarType.Number,
+    sizeSetting = Settings.RegisterProxySetting(category, "MATTEUI_MINIMAP_SIZE", Settings.VarType.Number,
         "Minimap size", 200, function() return layoutProfile.minimapSize end, function(value)
             layoutProfile.minimapSize = value
             if addon.IsLayoutEnabled() then applyLayout() end
@@ -766,15 +766,15 @@ local function createSettings()
     end, "Size in UI units. Changes made in combat apply afterwards."):SetParentInitializer(layoutControl, addon.IsLayoutEnabled)
 
     section("Colors")
-    local matchSetting = Settings.RegisterProxySetting(category, "SLATEUI_MATCH_PROFILE_THEME", Settings.VarType.Boolean,
-        "Match profile theme", true, function() return SlateUICharacterDB.matchProfileTheme end, function(value)
-            SlateUICharacterDB.matchProfileTheme = value
+    local matchSetting = Settings.RegisterProxySetting(category, "MATTEUI_MATCH_PROFILE_THEME", Settings.VarType.Boolean,
+        "Match profile theme", true, function() return MatteUICharacterDB.matchProfileTheme end, function(value)
+            MatteUICharacterDB.matchProfileTheme = value
             updateActivePalette()
             refreshColors()
         end)
     Settings.CreateCheckbox(category, matchSetting,
         "Use and edit the layout profile's colors. Turn off to use and edit colors just for this character.")
-    themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.String,
+    themeSetting = Settings.RegisterProxySetting(category, "MATTEUI_THEME", Settings.VarType.String,
         "Theme", "1", selectedTheme, function(value)
             local theme = getTheme(value)
             if not theme then
@@ -790,14 +790,14 @@ local function createSettings()
         if selectedTheme() == "modified" then choices:Add("modified", "Unsaved colors") end
         for i, theme in ipairs(themes) do choices:Add(tostring(i), theme.name) end
         for _, id in ipairs(sortedKeys(classThemes)) do choices:Add(id, classThemes[id].name) end
-        for _, name in ipairs(sortedKeys(SlateUIDB.customThemes)) do choices:Add(customPrefix .. name, name .. " (Custom)") end
+        for _, name in ipairs(sortedKeys(MatteUIDB.customThemes)) do choices:Add(customPrefix .. name, name .. " (Custom)") end
         return choices:GetData()
     end, "Selecting a theme replaces the current colors with that theme.")
     themeControl.reinitializeOnValueChanged = true
 
     for _, entry in ipairs({ { "background", "Background color" }, { "border", "Border color" }, { "accent", "Accent color" } }) do
         local key, label = entry[1], entry[2]
-        local setting = Settings.RegisterProxySetting(category, "SLATEUI_" .. key:upper(), Settings.VarType.String,
+        local setting = Settings.RegisterProxySetting(category, "MATTEUI_" .. key:upper(), Settings.VarType.String,
             label, colorHex(themes[1][key]), function() return colorHex(colorProfile[key]) end, function(value)
                 local r, g, b = CreateColorFromHexString(value):GetRGB()
                 colorProfile[key] = { r, g, b }
@@ -808,8 +808,8 @@ local function createSettings()
         Settings.CreateColorSwatch(category, setting)
     end
     categoryLayout:AddInitializer(CreateSettingsButtonInitializer("Custom theme", "Save current colors", function()
-        promptName("color theme", SlateUIDB.customThemes, function(name)
-            SlateUIDB.customThemes[name] = copyPalette(colorProfile)
+        promptName("color theme", MatteUIDB.customThemes, function(name)
+            MatteUIDB.customThemes[name] = copyPalette(colorProfile)
             themeSetting:SetValue(customPrefix .. name)
         end)
     end, "Save these colors as an account-wide theme that any character or profile can select.", true))
@@ -824,7 +824,7 @@ local function createSettings()
             text = "Delete the custom theme \"%s\"? Current colors will stay the same.",
             text_arg1 = name,
             callback = function()
-                SlateUIDB.customThemes[name] = nil
+                MatteUIDB.customThemes[name] = nil
                 themeSetting:NotifyUpdate()
             end,
         })
@@ -843,7 +843,7 @@ local function createSettings()
     end
     for slot = 1, #defaultSlots do
         local side, row = slot <= 4 and "Left" or "Right", (slot - 1) % 4 + 1
-        slotSettings[slot] = Settings.RegisterProxySetting(category, "SLATEUI_BAR_SLOT" .. slot,
+        slotSettings[slot] = Settings.RegisterProxySetting(category, "MATTEUI_BAR_SLOT" .. slot,
             Settings.VarType.Number, side .. " row " .. row .. (row == 1 and " (bottom)" or ""), defaultSlots[slot],
             function() return layoutProfile.barSlots[slot] end, function(value)
                 local slots = layoutProfile.barSlots
@@ -875,15 +875,15 @@ local function createSettings()
     return category
 end
 
-SLASH_SLATEUI1 = "/slate"
-SlashCmdList.SLATEUI = function(message)
+SLASH_MATTEUI1 = "/matte"
+SlashCmdList.MATTEUI = function(message)
     message = message:lower():match("^%s*(.-)%s*$")
     if message == "layout" then
         if addon.IsLayoutEnabled() then applyLayout() else layoutSetting:SetValue("standard") end
     elseif message == "" then
         Settings.OpenToCategory(settingsCategory:GetID())
     else
-        addon.Print("Use /slate for settings or /slate layout to arrange frames.")
+        addon.Print("Use /matte for settings or /matte layout to arrange frames.")
     end
 end
 
@@ -895,7 +895,7 @@ eventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
 eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
 eventFrame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addonName then
-        SlateUIDB = type(SlateUIDB) == "table" and SlateUIDB or {}
+        MatteUIDB = type(MatteUIDB) == "table" and MatteUIDB or {}
         initializeProfiles()
         addon.ButtonDrawer.Initialize()
         addon.Gossip.Initialize()

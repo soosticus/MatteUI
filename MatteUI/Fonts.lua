@@ -3,12 +3,12 @@ local _, addon = ...
 local Fonts = {}
 addon.Fonts = Fonts
 
-local ownPrefix = "SlateUIFont"
+local ownPrefix = "MatteUIFont"
 local builtIn = {
     { name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" },
     { name = "Friz Quadrata TT", path = "Fonts\\FRIZQT__.TTF" },
     { name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
-    { name = "Roundex", path = "Interface\\AddOns\\SlateUI\\Media\\Fonts\\RoundexRegular-aY94J.otf", bundled = true },
+    { name = "Roundex", path = "Interface\\AddOns\\MatteUI\\Media\\Fonts\\RoundexRegular-aY94J.otf", bundled = true },
     { name = "Skurri", path = "Fonts\\SKURRI.TTF" },
 }
 local textGlobals = { "STANDARD_TEXT_FONT", "UNIT_NAME_FONT", "DAMAGE_TEXT_FONT" }
@@ -56,7 +56,7 @@ local function signature(path, size, flags)
 end
 
 local function scale()
-    local value = SlateUIDB.fontScale
+    local value = MatteUIDB.fontScale
     if type(value) ~= "number" or value ~= value then return 1 end
     return math.max(minScale, math.min(maxScale, value))
 end
@@ -81,7 +81,7 @@ local function collect()
     end
 end
 
--- SlateUI does not ship LibSharedMedia; its fonts are offered once any loaded addon provides it.
+-- MatteUI does not ship LibSharedMedia; its fonts are offered once any loaded addon provides it.
 function Fonts.Share()
     if shared then return end
     local media = LibStub and LibStub("LibSharedMedia-3.0", true)
@@ -95,7 +95,7 @@ end
 -- Safe to call repeatedly; addons that load later may bring new font objects.
 function Fonts.Apply()
     Fonts.Share()
-    local path = SlateUIDB.font and SlateUIDB.fontPath
+    local path = MatteUIDB.font and MatteUIDB.fontPath
     if path and not preview(path) then path = nil end
     local factor = scale()
     if not path and factor == 1 and not next(originals) then return end
@@ -126,18 +126,18 @@ end
 
 local function choose(name)
     -- false records that Blizzard's font was picked; nil means nothing has been picked yet.
-    SlateUIDB.font, SlateUIDB.fontPath = false, nil
+    MatteUIDB.font, MatteUIDB.fontPath = false, nil
     for _, font in ipairs(Fonts.List()) do
-        if font.name == name then SlateUIDB.font, SlateUIDB.fontPath = font.name, font.path end
+        if font.name == name then MatteUIDB.font, MatteUIDB.fontPath = font.name, font.path end
     end
     Fonts.Apply()
     addon.Print("Font changed. /reload to update all text; combat numbers and unit names need a relog.")
 end
 
 function Fonts.Initialize()
-    if SlateUIDB.font ~= nil or defaultFont() == "" then return end
+    if MatteUIDB.font ~= nil or defaultFont() == "" then return end
     for _, font in ipairs(builtIn) do
-        if font.name == defaultFont() then SlateUIDB.font, SlateUIDB.fontPath = font.name, font.path end
+        if font.name == defaultFont() then MatteUIDB.font, MatteUIDB.fontPath = font.name, font.path end
     end
 end
 
@@ -149,14 +149,14 @@ local function options()
 end
 
 function Fonts.RegisterSettings(category)
-    local setting = Settings.RegisterProxySetting(category, "SLATEUI_FONT", Settings.VarType.String,
-        "Font", defaultFont(), function() return SlateUIDB.font or "" end, choose)
+    local setting = Settings.RegisterProxySetting(category, "MATTEUI_FONT", Settings.VarType.String,
+        "Font", defaultFont(), function() return MatteUIDB.font or "" end, choose)
     local initializer = Settings.CreateDropdown(category, setting, options,
         "Font for Blizzard's text and for addons that use it. Addons with their own font setting keep their choice.")
 
-    local sizeSetting = Settings.RegisterProxySetting(category, "SLATEUI_FONT_SCALE", Settings.VarType.Number,
+    local sizeSetting = Settings.RegisterProxySetting(category, "MATTEUI_FONT_SCALE", Settings.VarType.Number,
         "Font size", 100, function() return math.floor(scale() * 100 + 0.5) end, function(value)
-            SlateUIDB.fontScale = value / 100
+            MatteUIDB.fontScale = value / 100
             Fonts.Apply()
         end)
     addon.CreateSlider(category, sizeSetting, minScale * 100, maxScale * 100, 5, function(value)

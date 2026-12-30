@@ -126,7 +126,7 @@ local addon = {
     Surface = function(parent) surfaces[#surfaces + 1] = parent end,
     GetPaletteColor = function(key) return unpack(palette[key]) end,
 }
-assert(loadfile("SlateUI/StatusBars.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/StatusBars.lua"))("MatteUI", addon)
 addon.StatusBars.Skin()
 addon.StatusBars.Skin()
 
@@ -137,7 +137,7 @@ assert(experience.StatusBar.Background.alpha == 0 and experience.StatusBar.GainF
 assert(experience.StatusBar.fill:find("WHITE8X8") and experience.StatusBar.color[1] == 0.4, "experience uses the accent")
 assert(experience.ExhaustionLevelFillBar.color[4] == 0.35 and experience.ExhaustionLevelFillBar.height == 14,
     "rested experience is a faded accent filling the bar's height")
-local quest = experience.SlateQuestRegion
+local quest = experience.MatteQuestRegion
 assert(quest.shown and quest.left == 200 and quest.width == 175, "completed quests extend past the current fill")
 xp = 900
 events.handler()
@@ -161,7 +161,7 @@ assert(reputation.StatusBar.fill:find("WHITE8X8") and reputation.StatusBar.color
 reputation:UpdateBarTextures(5, true)
 assert(reputation.StatusBar.color[1] == 0.31, "renown factions are blue")
 
-local petLine = assert(experience.SlatePetLine, "the pet line is created")
+local petLine = assert(experience.MattePetLine, "the pet line is created")
 assert(petLine.shown and petLine.max == 1200 and petLine.value == 300 and petLine.height == 3)
 assert(math.abs(petLine.color[1] - 0.7) < 1e-9, "the pet line is a lighter accent")
 experience:OnEnter()

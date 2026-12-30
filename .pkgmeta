@@ -1,9 +1,9 @@
-package-as: SlateUI
+package-as: MatteUI
 
-# The addon lives in the SlateUI/ subfolder of the repository; flatten it so the
-# zip contains SlateUI/SlateUI.toc.
+# The addon lives in the MatteUI/ subfolder of the repository; flatten it so the
+# zip contains MatteUI/MatteUI.toc.
 move-folders:
-  SlateUI/SlateUI: SlateUI
+  MatteUI/MatteUI: MatteUI
 
 enable-nolib-creation: no
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draw the SlateUI icon: layered slate slabs settling into one accent base.
+"""Draw the MatteUI icon: layered matte slabs settling into one accent base.
 
 The slabs widen and brighten toward the bottom, echoing flat matte surfaces
 that come together in a single bottom bar. Needs Pillow. Writes the in-game
-icon (SlateUI/Media/Icon.tga) and the CurseForge project avatar (docs/icon.png).
+icon (MatteUI/Media/Icon.tga) and the CurseForge project avatar (docs/icon.png).
 """
 
 from pathlib import Path
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 CANVAS = 1024
 
-# The default "Django-inspired" theme from SlateUI.lua.
+# The default "Django-inspired" theme from MatteUI.lua.
 BACKGROUND = (9, 26, 20)
 BORDER = (46, 94, 74)
 ACCENT = (102, 199, 143)
@@ -45,7 +45,7 @@ def draw_icon():
 
 def main():
     icon = draw_icon()
-    media = ROOT / "SlateUI" / "Media" / "Icon.tga"
+    media = ROOT / "MatteUI" / "Media" / "Icon.tga"
     icon.resize((64, 64), Image.LANCZOS).save(media)
     docs = ROOT / "docs" / "icon.png"
     icon.resize((400, 400), Image.LANCZOS).save(docs)

@@ -1,13 +1,13 @@
-# SlateUI
+# MatteUI
 
 **A flat, matte, customizable UI for the World of Warcraft Forever client.**
 
-SlateUI rearranges and reskins Blizzard's own interface instead of replacing it. A
+MatteUI rearranges and reskins Blizzard's own interface instead of replacing it. A
 square minimap sits at the bottom center with your action bars extending to either
 side on a single rounded matte panel, and windows, tooltips, bars and buttons are
 redrawn in flat colors from a theme you choose.
 
-> **Early release.** SlateUI targets the **WoW Forever** client (interface `16001`).
+> **Early release.** MatteUI targets the **WoW Forever** client (interface `16001`).
 > Its behavior is covered by automated tests against a mocked game API, but it has
 > **not yet been fully verified in game**. Expect rough edges, and please report
 > anything that looks wrong.
@@ -66,10 +66,10 @@ redrawn in flat colors from a theme you choose.
 
 ### Edit Mode integration
 
-- Open Blizzard's **Edit Mode** to preview and drag SlateUI's batch craft bar even
+- Open Blizzard's **Edit Mode** to preview and drag MatteUI's batch craft bar even
   when you aren't crafting.
 - **Right-click** it to change its scale, center it horizontally/vertically, or reset
-  its position. Placement is saved in your SlateUI profile.
+  its position. Placement is saved in your MatteUI profile.
 
 ### Window and frame skinning
 
@@ -84,7 +84,7 @@ redrawn in flat colors from a theme you choose.
 - Replace the game font with WoW's built-in fonts, the bundled **Roundex** font
   (default), or any font registered through LibSharedMedia.
 - Scale text from 80% to 140%.
-- SlateUI registers Roundex with LibSharedMedia so other addons (WeakAuras, Details!,
+- MatteUI registers Roundex with LibSharedMedia so other addons (WeakAuras, Details!,
   Plater, …) can use it too. LibSharedMedia is optional and not bundled.
 
 ### Automations
@@ -101,10 +101,10 @@ redrawn in flat colors from a theme you choose.
 
 | Command | Effect |
 | --- | --- |
-| `/slate` | Open SlateUI settings |
-| `/slate layout` | Re-apply the standard layout (turns it on if it was off) |
+| `/matte` | Open MatteUI settings |
+| `/matte layout` | Re-apply the standard layout (turns it on if it was off) |
 
-All options live in **Settings → AddOns → SlateUI**, grouped into Profiles, Layout,
+All options live in **Settings → AddOns → MatteUI**, grouped into Profiles, Layout,
 Colors, Text, Action bar rows, Minimap buttons and title bar, and Automations.
 
 Changing the font requires a `/reload`; combat text and unit names update after a
@@ -112,9 +112,9 @@ relog.
 
 ## Installation
 
-1. Install with the CurseForge app, **or** download the zip and extract the `SlateUI`
+1. Install with the CurseForge app, **or** download the zip and extract the `MatteUI`
    folder into `World of Warcraft/<client>/Interface/AddOns/`.
-2. Restart the game (or `/reload`) and open `/slate`.
+2. Restart the game (or `/reload`) and open `/matte`.
 
 Optional: [LibSharedMedia-3.0](https://www.curseforge.com/wow/addons/libsharedmedia-3-0)
 (usually provided by another addon) and LayerSwap.
@@ -136,8 +136,8 @@ Optional: [LibSharedMedia-3.0](https://www.curseforge.com/wow/addons/libsharedme
 ## Feedback
 
 Bug reports, screenshots and suggestions are welcome on GitHub:
-**<https://github.com/soosticus/SlateUI/issues>**
+**<https://github.com/soosticus/MatteUI/issues>**
 
-Source code: <https://github.com/soosticus/SlateUI> — MIT License. The bundled
+Source code: <https://github.com/soosticus/MatteUI> — MIT License. The bundled
 Roundex font by eko bimantara is included under its own license (see
 `Media/Fonts/Roundex-LICENSE.txt`).

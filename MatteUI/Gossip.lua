@@ -15,7 +15,7 @@ local function setsHearthstone(option)
 end
 
 local function selectOnlyOption()
-    if not SlateUIDB.autoGossip or IsShiftKeyDown() then return end
+    if not MatteUIDB.autoGossip or IsShiftKeyDown() then return end
     if C_GossipInfo.GetNumAvailableQuests() > 0 or C_GossipInfo.GetNumActiveQuests() > 0 then return end
     local options = C_GossipInfo.GetOptions()
     if #options ~= 1 then return end
@@ -37,12 +37,12 @@ local function selectOnlyOption()
 end
 
 function gossip.RegisterSettings(category)
-    addon.CreateCheckbox(category, "SLATEUI_AUTO_GOSSIP", "autoGossip", "Auto-select single dialog option",
+    addon.CreateCheckbox(category, "MATTEUI_AUTO_GOSSIP", "autoGossip", "Auto-select single dialog option",
         "When an NPC offers one dialog option and no quests, choose it. Never sets your hearthstone. Hold Shift while talking to read the dialog instead.")
 end
 
 function gossip.Initialize()
-    if SlateUIDB.autoGossip == nil then SlateUIDB.autoGossip = true end
+    if MatteUIDB.autoGossip == nil then MatteUIDB.autoGossip = true end
     if not C_GossipInfo then return end
     local events = CreateFrame("Frame")
     events:RegisterEvent("GOSSIP_SHOW")

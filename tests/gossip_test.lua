@@ -17,15 +17,15 @@ C_GossipInfo = {
     SelectOption = function(id) selected[#selected + 1] = id end,
     SelectOptionByIndex = function(index) selected[#selected + 1] = "index" .. index end,
 }
-SlateUIDB = {}
+MatteUIDB = {}
 local addon = {}
 function addon.CreateCheckbox(_, _, key)
-    setting = { getter = function() return SlateUIDB[key] end, setter = function(value) SlateUIDB[key] = value end }
+    setting = { getter = function() return MatteUIDB[key] end, setter = function(value) MatteUIDB[key] = value end }
 end
-assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/Gossip.lua"))("MatteUI", addon)
 addon.Gossip.Initialize()
 addon.Gossip.RegisterSettings({})
-assert(SlateUIDB.autoGossip and setting.getter())
+assert(MatteUIDB.autoGossip and setting.getter())
 
 local function talk(option)
     onEvent(nil, "GOSSIP_CLOSED", false)

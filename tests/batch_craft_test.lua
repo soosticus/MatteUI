@@ -4,7 +4,7 @@ local time, startMs, endMs, tradeskill = 10, 10000, 12000, true
 function GetTime() return time end
 function UnitCastingInfo() return nil, nil, nil, startMs, endMs, tradeskill end
 function hooksecurefunc(_, name, callback) hooks[name] = callback end
-UIParent, C_TradeSkillUI, SlateUIMinimapHeader = {}, {}, {}
+UIParent, C_TradeSkillUI, MatteUIMinimapHeader = {}, {}, {}
 function UIParent:GetCenter() return 500, 300 end
 EventRegistry = { RegisterCallback = function(_, event, handler) callbacks[event] = handler end }
 local menu
@@ -83,8 +83,8 @@ local saved = positions.batchCraft
 local addon = { Surface = noOp, IsLayoutEnabled = function() return true end,
     GetElementPlacement = function(id) return assert(positions[id]) end,
     GetAccentColor = function() return 0.4, 0.8, 0.6 end }
-assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/EditMode.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/BatchCraft.lua"))("MatteUI", addon)
 addon.BatchCraft.Initialize()
 local function cast(event, guid, spell)
     frames[1]:OnEvent("UNIT_SPELLCAST_" .. event, "player", guid, spell or 42)
@@ -99,7 +99,7 @@ assert(#frames == 1, "unrelated casts do not start a batch")
 cast("START", "first")
 local indicator = frames[2]
 local progress = frames[3]
-assert(indicator.shown and indicator.anchor == SlateUIMinimapHeader)
+assert(indicator.shown and indicator.anchor == MatteUIMinimapHeader)
 assert(label == "Crafting 1/3   0:06 left / ~0:06 total")
 assert(progress.max == 3 and progress.value == 0 and #marks == 2
     and math.abs(marks[1].x - 242 / 3) < 0.01 and math.abs(marks[2].x - 484 / 3) < 0.01)
@@ -170,7 +170,7 @@ callbacks["EditMode.Enter"]()
 indicator:OnMouseUp("RightButton")
 menu["Reset position"]()
 callbacks["EditMode.Exit"]()
-assert(indicator.shown and not indicator.mouse and indicator.anchor == SlateUIMinimapHeader
+assert(indicator.shown and not indicator.mouse and indicator.anchor == MatteUIMinimapHeader
     and indicator.scale == 1.25 and not saved.x and not saved.y,
     "reset returns to the automatic anchor without resetting scale, and exiting preserves an active batch")
 

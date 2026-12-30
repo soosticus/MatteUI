@@ -12,9 +12,9 @@ local containers, bars, petLines, questRegions, experienceBars = {}, {}, {}, {},
 local events
 
 local function fillColor(bar)
-    if bar.slateReaction then
-        if bar.slateRenown then return unpack(renownColor) end
-        local color = FACTION_BAR_COLORS and FACTION_BAR_COLORS[bar.slateReaction]
+    if bar.matteReaction then
+        if bar.matteRenown then return unpack(renownColor) end
+        local color = FACTION_BAR_COLORS and FACTION_BAR_COLORS[bar.matteReaction]
         if color then return color.r, color.g, color.b end
     end
     return addon.GetPaletteColor("accent")
@@ -164,7 +164,7 @@ local function addQuestRegion(bar)
     local region = statusBar:CreateTexture(nil, "ARTWORK", nil, 1)
     region:SetColorTexture(unpack(questColor))
     region:Hide()
-    bar.SlateQuestRegion = region
+    bar.MatteQuestRegion = region
     questRegions[#questRegions + 1] = region
     statusBar:HookScript("OnSizeChanged", updateQuestRegions)
 end
@@ -179,7 +179,7 @@ local function addPetLine(bar)
     line.track = line:CreateTexture(nil, "BACKGROUND")
     line.track:SetAllPoints(line)
     line:Hide()
-    bar.SlatePetLine = line
+    bar.MattePetLine = line
     petLines[#petLines + 1] = line
     paintPetLine(line)
 end
@@ -214,7 +214,7 @@ local function skinBar(bar, barIndex)
     hooksecurefunc(statusBar, "SetBarTexture", function() paintBar(bar) end)
     if bar.UpdateBarTextures then
         hooksecurefunc(bar, "UpdateBarTextures", function(_, reaction, renown)
-            bar.slateReaction, bar.slateRenown = reaction, renown
+            bar.matteReaction, bar.matteRenown = reaction, renown
             paintBar(bar)
         end)
     end

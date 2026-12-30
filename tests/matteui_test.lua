@@ -131,7 +131,7 @@ function Settings.RegisterProxySetting(category, key, valueType, label, default,
     end
     function setting:NotifyUpdate() self.notified = (self.notified or 0) + 1 end
     registeredSettings[key] = setting
-    panel[#panel + 1] = key:gsub("^SLATEUI_", "")
+    panel[#panel + 1] = key:gsub("^MATTEUI_", "")
     return setting
 end
 local parented = {}
@@ -167,22 +167,22 @@ function CreateColorFromHexString(hex)
     end }
 end
 
-local chunk = assert(loadfile("SlateUI/SlateUI.lua"))
+local chunk = assert(loadfile("MatteUI/MatteUI.lua"))
 local addon = {}
 function GetLocale() return "enUS" end
 function GetFonts() return {} end
 function CreateFont() return { SetFont = function() return true end } end
-assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/Junk.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/MinimapHeader.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/CastBar.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/StatusBars.lua"))("SlateUI", addon)
-assert(loadfile("SlateUI/Windows.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/Fonts.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/MinimapButtons.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/Gossip.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/Junk.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/LayerSwap.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/MinimapHeader.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/EditMode.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/BatchCraft.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/CastBar.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/StatusBars.lua"))("MatteUI", addon)
+assert(loadfile("MatteUI/Windows.lua"))("MatteUI", addon)
 C_TradeSkillUI = { CraftRecipe = function() end, CraftEnchant = function() end, hooks = {} }
 EventRegistry = { RegisterCallback = function() end }
 methods.RegisterUnitEvent = methods.RegisterEvent
@@ -197,16 +197,16 @@ MinimapCluster.IndicatorFrame.MailFrame.MailIcon:SetSize(20, 20)
 MinimapCluster.DielFrame = CreateFrame("Frame")
 MinimapCluster.SetHeaderUnderneath = function() end
 RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.75, b = 1 }, WARRIOR = { r = 0.75, g = 0.5, b = 0.25 } }
-chunk("SlateUI", addon)
+chunk("MatteUI", addon)
 local eventFrame
 for _, object in ipairs(objects) do
     if object.events.ADDON_LOADED then eventFrame = object end
 end
 assert(eventFrame)
 local function event(name, arg) eventFrame.scripts.OnEvent(eventFrame, name, arg) end
-local function setting(name) return assert(registeredSettings["SLATEUI_" .. name]) end
+local function setting(name) return assert(registeredSettings["MATTEUI_" .. name]) end
 
-SlateUIDB = {
+MatteUIDB = {
     collectButtons = false,
     layout = true,
     minimapSize = 220,
@@ -216,8 +216,8 @@ SlateUIDB = {
     border = { 0.18, 0.37, 0.29 },
     accent = { 0.25, 0.30, 0.35 },
 }
-event("ADDON_LOADED", "SlateUI")
-local defaultLayout = SlateUIDB.layoutProfiles.Default
+event("ADDON_LOADED", "MatteUI")
+local defaultLayout = MatteUIDB.layoutProfiles.Default
 local defaultColor = defaultLayout.palette
 local function barBackground(bar)
     for _, object in ipairs(objects) do
@@ -236,8 +236,8 @@ assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
     "[Minimap buttons and title bar] COLLECT_BUTTONS DRAWER_DELAY",
     "[Automations] AUTO_GOSSIP AUTO_SELL_JUNK",
 }, " "), "settings are grouped under their section headers")
-SlashCmdList.SLATEUI("")
-assert(Settings.opened == "SlateUI" and Settings.category.name == "SlateUI")
+SlashCmdList.MATTEUI("")
+assert(Settings.opened == "MatteUI" and Settings.category.name == "MatteUI")
 assert(setting("LAYOUT").control == "dropdown" and setting("THEME").control == "dropdown")
 assert(#setting("LAYOUT").options() == 2 and parented[setting("MINIMAP_SIZE")]()
     and parented[setting("BAR_SLOT8")]())
@@ -246,7 +246,7 @@ assert(defaultLayout.layout == false and not parented[setting("MINIMAP_SIZE")]()
     "turning the layout off disables its settings")
 assert(setting("COLLECT_BUTTONS").control == "checkbox" and not setting("COLLECT_BUTTONS"):GetValue())
 setting("AUTO_SELL_JUNK"):SetValue(false)
-assert(SlateUIDB.autoSellJunk == false and setting("AUTO_SELL_JUNK").default == true
+assert(MatteUIDB.autoSellJunk == false and setting("AUTO_SELL_JUNK").default == true
     and setting("AUTO_SELL_JUNK").valueType == "boolean", "checkboxes save their account-wide flag")
 setting("AUTO_SELL_JUNK"):SetValue(true)
 assert(setting("FONT_SCALE").options.min == 80 and setting("FONT_SCALE").options.formatter(105) == "105%")
@@ -315,7 +315,7 @@ end
 assert(ChatFrame2.isDocked)
 assert(Minimap.point[1] == "BOTTOM" and Minimap.point[2] == UIParent and Minimap.point[5] == 4)
 assert(Minimap.width == 300 and Minimap.height == 300 and MinimapCluster.clamped)
-assert(Minimap.mask == "Interface\\AddOns\\SlateUI\\Media\\Textures\\minimap-mask" and GetMinimapShape() == "SQUARE")
+assert(Minimap.mask == "Interface\\AddOns\\MatteUI\\Media\\Textures\\minimap-mask" and GetMinimapShape() == "SQUARE")
 local function barPanel()
     for _, object in ipairs(objects) do
         if object.parent == UIParent and object.points and object.points.BOTTOMLEFT
@@ -326,7 +326,7 @@ local panelFrame = assert(barPanel(), "one panel spans the screen")
 local mapPanel
 for _, object in ipairs(objects) do
     if object.parent == UIParent and object.points and object.points.TOPLEFT
-        and object.points.TOPLEFT[2] == SlateUIMinimapHeader then mapPanel = object end
+        and object.points.TOPLEFT[2] == MatteUIMinimapHeader then mapPanel = object end
 end
 assert(mapPanel and mapPanel.shown, "the minimap has a raised background")
 -- The taller right side has three 45px rows, two 4px gaps, and 10px of padding.
@@ -350,10 +350,10 @@ MultiBarLeft.hooks.OnShow()
 assert(mapPanel.shown and panelFrame.height == 153)
 setting("ACCENT"):SetValue("ff334d66")
 assert(math.abs(defaultColor.accent[1] - 0.2) < 0.001)
-local titleDivider = SlateUIMinimapHeader.textures[1]
-assert(SlateUIMinimapHeader.textureCount == 1 and titleDivider.height == 1
-    and titleDivider.points.BOTTOMLEFT[2] == SlateUIMinimapHeader
-    and titleDivider.points.BOTTOMRIGHT[2] == SlateUIMinimapHeader,
+local titleDivider = MatteUIMinimapHeader.textures[1]
+assert(MatteUIMinimapHeader.textureCount == 1 and titleDivider.height == 1
+    and titleDivider.points.BOTTOMLEFT[2] == MatteUIMinimapHeader
+    and titleDivider.points.BOTTOMRIGHT[2] == MatteUIMinimapHeader,
     "the title bar has just one thin line along its bottom edge")
 setting("BORDER"):SetValue("ff334d66")
 assert(math.abs(titleDivider.color[1] - 0.2) < 0.001, "the divider follows the border color")
@@ -361,14 +361,14 @@ local late = addon.Surface(CreateFrame("Frame"), 0.5)
 assert(math.abs(late.ring.color[1] - 0.2) < 0.001 and late.background.color[4] == 0.5,
     "surfaces created after the last repaint start in the current colors")
 assert(math.abs(addon.CreateBottomDivider(CreateFrame("Frame")).color[1] - 0.2) < 0.001)
-assert(mapPanel.points.TOPLEFT[2] == SlateUIMinimapHeader, "the map backing reaches the title bar")
-SlateUIMinimapHeader.top = 500
+assert(mapPanel.points.TOPLEFT[2] == MatteUIMinimapHeader, "the map backing reaches the title bar")
+MatteUIMinimapHeader.top = 500
 MultiBarLeft.height = 360
 MultiBarLeft.hooks.OnShow()
 assert(mapPanel.shown, "a title bar above the bars keeps the raised backing")
-SlateUIMinimapHeader.top, MultiBarLeft.height = nil, 45
+MatteUIMinimapHeader.top, MultiBarLeft.height = nil, 45
 MultiBarLeft.hooks.OnShow()
-local header = SlateUIMinimapHeader
+local header = MatteUIMinimapHeader
 local zone, mail = MinimapCluster.ZoneTextButton, MinimapCluster.IndicatorFrame.MailFrame
 assert(header.point[2] == Minimap and MinimapCluster.Tracking.point[2] == header)
 assert(zone.point[2] == header and zone.point[4] == -26, "no clock loaded yet and no mail")
@@ -389,14 +389,14 @@ mail.hooks.OnHide()
 assert(zone.point[4] == -74 and clock.scale == 1.20)
 LayerSwapMini, LayerSwapMiniLogo = CreateFrame("Frame"), CreateFrame("Button")
 LayerSwapMini.text, LayerSwapMini.status = {}, {}
-SlateUIDB.layerSwap = true
+MatteUIDB.layerSwap = true
 addon.MinimapHeader.Refresh()
 local swap = objects[#objects]
 local tracking = MinimapCluster.Tracking
 assert(swap.parent == header and swap.point[4] == tracking.point[4] + tracking.width
     and zone.points.LEFT[4] > swap.point[4] + swap.width and zone.points.RIGHT[4] == -74,
     "LayerSwap sits between tracking and the zone name without shifting the zone's right edge")
-SlateUIDB.layerSwap = false
+MatteUIDB.layerSwap = false
 addon.MinimapHeader.Refresh()
 assert(not swap.shown and zone.points.LEFT[4] == tracking.point[4] + tracking.width,
     "disabling LayerSwap leaves no gap before the zone name")
@@ -434,14 +434,14 @@ event("PLAYER_ENTERING_WORLD")
 assert(Minimap.width == 240 and defaultLayout.minimapSize == 240 and layouts == 4)
 Minimap.mask = "round"
 MinimapCluster.hooks.UpdateMinimapConfig()
-assert(Minimap.mask == "Interface\\AddOns\\SlateUI\\Media\\Textures\\minimap-mask")
+assert(Minimap.mask == "Interface\\AddOns\\MatteUI\\Media\\Textures\\minimap-mask")
 combat = true
 Minimap.mask = "round"
 MinimapCluster.hooks.UpdateMinimapConfig()
 assert(Minimap.mask == "round", "minimap updates must wait for combat to end")
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(Minimap.mask == "Interface\\AddOns\\SlateUI\\Media\\Textures\\minimap-mask" and layouts == 5)
+assert(Minimap.mask == "Interface\\AddOns\\MatteUI\\Media\\Textures\\minimap-mask" and layouts == 5)
 UIParent.width = 1024
 event("DISPLAY_SIZE_CHANGED")
 assert(MainActionBar.scale < 1, "bars should scale to fit beside the map")
@@ -455,7 +455,7 @@ assert(Minimap.width == 184 and Minimap.height == 184 and defaultLayout.minimapS
 assert(layouts == 7)
 
 combat = true
-SlashCmdList.SLATEUI("layout")
+SlashCmdList.MATTEUI("layout")
 setting("LAYOUT"):SetValue("off")
 combat = false
 event("PLAYER_REGEN_ENABLED")
@@ -463,7 +463,7 @@ assert(not defaultLayout.layout and layouts == 7, "stopping must cancel a queued
 event("PLAYER_ENTERING_WORLD")
 assert(layouts == 7, "stopped layouts must not reapply on login")
 
-local function slots() return table.concat(SlateUIDB.layoutProfiles[SlateUICharacterDB.layout].barSlots, ",") end
+local function slots() return table.concat(MatteUIDB.layoutProfiles[MatteUICharacterDB.layout].barSlots, ",") end
 assert(slots() == "1,2,9,0,3,4,5,0")
 assert(setting("BAR_SLOT1").control == "dropdown" and #setting("BAR_SLOT8").options() == 10)
 setting("LAYOUT"):SetValue("standard")
@@ -485,7 +485,7 @@ assert(not panelFrame.shown and not mapPanel.shown, "turning the layout off remo
 defaultLayout.barSlots = { 1, 1 }
 defaultLayout.batchCraftX, defaultLayout.batchCraftY, defaultLayout.batchCraftScale = 30, 50, 0.85
 defaultLayout.placements = nil
-event("ADDON_LOADED", "SlateUI")
+event("ADDON_LOADED", "MatteUI")
 assert(slots() == "1,2,9,0,3,4,5,0", "invalid saved order falls back to the default")
 
 local function nameEntry(button, name)
@@ -493,7 +493,7 @@ local function nameEntry(button, name)
     profileDialog.callback(name)
 end
 nameEntry("New layout profile", " Shared ")
-local firstCharacter = SlateUICharacterDB
+local firstCharacter = MatteUICharacterDB
 assert(firstCharacter.layout == "Shared" and #setting("LAYOUT_PROFILE").options() == 2)
 local placement = addon.GetElementPlacement("batchCraft")
 assert(placement.x == 30 and placement.y == 50 and placement.scale == 0.85,
@@ -537,8 +537,8 @@ assert(setting("MINIMAP_SIZE"):GetValue() == 360 and slots() == "1,2,9,0,3,4,5,0
 setting("LAYOUT_PROFILE"):SetValue("Shared")
 assert(Minimap.width == 160 and slots() == "2,1,9,0,3,4,5,0")
 
-SlateUICharacterDB = { layout = "Shared" }
-event("ADDON_LOADED", "SlateUI")
+MatteUICharacterDB = { layout = "Shared" }
+event("ADDON_LOADED", "MatteUI")
 assert(setting("LAYOUT_PROFILE"):GetValue() == "Shared" and setting("MINIMAP_SIZE"):GetValue() == 160
     and setting("MATCH_PROFILE_THEME"):GetValue() and setting("THEME"):GetValue() == "class:MAGE",
     "two characters share a layout while retaining independent color selections")
@@ -546,15 +546,15 @@ placement = addon.GetElementPlacement("batchCraft")
 assert(placement.x == 75 and placement.scale == 1.25,
     "characters sharing a layout also share the indicator position and scale")
 setting("MINIMAP_SIZE"):SetValue(170)
-SlateUICharacterDB = firstCharacter
-event("ADDON_LOADED", "SlateUI")
+MatteUICharacterDB = firstCharacter
+event("ADDON_LOADED", "MatteUI")
 assert(setting("MINIMAP_SIZE"):GetValue() == 170 and setting("BACKGROUND"):GetValue() == "ff334d66",
     "the first character gets the shared layout edit but keeps its own colors after reload")
 
-SlateUIDB.customThemes = nil
-SlateUIDB.colorProfiles = { Legacy = { theme = 3, background = { 0.5, 0.5, 0.5 } } }
-SlateUICharacterDB = { color = "Legacy" }
-event("ADDON_LOADED", "SlateUI")
+MatteUIDB.customThemes = nil
+MatteUIDB.colorProfiles = { Legacy = { theme = 3, background = { 0.5, 0.5, 0.5 } } }
+MatteUICharacterDB = { color = "Legacy" }
+event("ADDON_LOADED", "MatteUI")
 assert(not setting("MATCH_PROFILE_THEME"):GetValue() and setting("THEME"):GetValue() == "custom:Legacy"
     and setting("BACKGROUND"):GetValue() == "ff808080", "old named color profiles become presets and retain character colors")
-print("SlateUI mocked behavior checks passed")
+print("MatteUI mocked behavior checks passed")

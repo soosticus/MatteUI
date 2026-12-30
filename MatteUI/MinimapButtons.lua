@@ -162,9 +162,9 @@ local function collect(button)
         clickHooked[button] = true
         -- OnMouseUp sees every mouse button, including ones the addon never registered for OnClick.
         button:HookScript("OnMouseUp", function()
-            if byButton[button] and SlateUIDB.collectButtons and button:IsMouseOver() then
+            if byButton[button] and MatteUIDB.collectButtons and button:IsMouseOver() then
                 local name = byButton[button].name
-                SlateUIDB.iconUsage[name] = (SlateUIDB.iconUsage[name] or 0) + 1
+                MatteUIDB.iconUsage[name] = (MatteUIDB.iconUsage[name] or 0) + 1
             end
         end)
     end
@@ -181,7 +181,7 @@ local function keepVisible(record)
     if fade and fade.HookScript and not fadeHooked[button] then
         fadeHooked[button] = true
         fade:HookScript("OnPlay", function(animation)
-            if byButton[button] and SlateUIDB.collectButtons and button.showOnMouseover and not InCombatLockdown() then
+            if byButton[button] and MatteUIDB.collectButtons and button.showOnMouseover and not InCombatLockdown() then
                 animation:Stop()
                 button:SetAlpha(1)
             end
@@ -196,7 +196,7 @@ local function displayName(name)
 end
 
 local function favoriteIndex(name)
-    for index, favorite in ipairs(SlateUIDB.favorites) do
+    for index, favorite in ipairs(MatteUIDB.favorites) do
         if favorite == name then return index end
     end
 end
@@ -244,9 +244,9 @@ local redraw
 local function toggleFavorite(name)
     local index = favoriteIndex(name)
     if index then
-        table.remove(SlateUIDB.favorites, index)
+        table.remove(MatteUIDB.favorites, index)
     else
-        table.insert(SlateUIDB.favorites, name)
+        table.insert(MatteUIDB.favorites, name)
     end
     redraw()
 end
@@ -255,9 +255,9 @@ local function moveFavorite(name, target)
     if name == target then return end
     local from, to = favoriteIndex(name), favoriteIndex(target)
     if not from and not to then return end
-    if from then table.remove(SlateUIDB.favorites, from) end
+    if from then table.remove(MatteUIDB.favorites, from) end
     -- Dropping onto a non-favorite sends the favorite to the end of the list.
-    table.insert(SlateUIDB.favorites, to or #SlateUIDB.favorites + 1, name)
+    table.insert(MatteUIDB.favorites, to or #MatteUIDB.favorites + 1, name)
     redraw()
 end
 
@@ -317,7 +317,7 @@ function redraw()
     if not panel then return end
     if not (bar:IsMouseOver() or (panel:IsShown() and panel:IsMouseOver())) then
         ranked = {}
-        for name, uses in pairs(SlateUIDB.iconUsage) do ranked[name] = uses end
+        for name, uses in pairs(MatteUIDB.iconUsage) do ranked[name] = uses end
     end
     table.sort(records, comesBefore)
     local visible = {}
@@ -367,7 +367,7 @@ function redraw()
 end
 
 local function refresh()
-    if not SlateUIDB.collectButtons or not panel then return end
+    if not MatteUIDB.collectButtons or not panel then return end
     if InCombatLockdown() then
         deferred = true
         return
@@ -408,13 +408,13 @@ local function makePageButton(text, point, x, y, onClick)
 end
 
 function drawer.GetBar()
-    return SlateUIDB.collectButtons and bar or nil
+    return MatteUIDB.collectButtons and bar or nil
 end
 
 -- The bar sits between the map and its title bar, or under the map while Blizzard's header is in place.
 function drawer.Anchor()
     if not bar then return end
-    local title = SlateUIMinimapHeader
+    local title = MatteUIMinimapHeader
     bar:ClearAllPoints()
     panel:ClearAllPoints()
     if title then
@@ -439,7 +439,7 @@ local function setArranging(value)
 end
 
 local function createDrawer()
-    bar = CreateFrame("Frame", "SlateUIMinimapButtonBar", UIParent)
+    bar = CreateFrame("Frame", "MatteUIMinimapButtonBar", UIParent)
     bar:SetHeight(barHeight)
     bar:SetFrameStrata("MEDIUM")
     bar:SetFrameLevel(5)
@@ -447,7 +447,7 @@ local function createDrawer()
     barSurface = addon.Surface(bar, 0.97, "accent")
     barDivider = addon.CreateBottomDivider(bar)
 
-    panel = CreateFrame("Frame", "SlateUIMinimapDrawer", UIParent)
+    panel = CreateFrame("Frame", "MatteUIMinimapDrawer", UIParent)
     panel:SetSize(220, 170)
     panel:SetFrameStrata("DIALOG")
     panel:SetFrameLevel(50)
@@ -455,7 +455,7 @@ local function createDrawer()
     panel:EnableMouse(true)
     addon.Surface(panel, 0.97)
 
-    toggle = CreateFrame("Button", "SlateUIMinimapDrawerToggle", bar)
+    toggle = CreateFrame("Button", "MatteUIMinimapDrawerToggle", bar)
     toggle:SetSize(barPitch, barPitch)
     toggle:SetPoint("RIGHT", bar, "RIGHT", -1, 0)
     toggle:SetFrameLevel(8)
@@ -476,7 +476,7 @@ local function createDrawer()
             away = 0
         else
             away = away + elapsed
-            if away >= SlateUIDB.drawerDelay then self:Hide() end
+            if away >= MatteUIDB.drawerDelay then self:Hide() end
         end
     end)
 
@@ -510,7 +510,7 @@ local function applyEnabled()
         return
     end
     deferred = false
-    if SlateUIDB.collectButtons then
+    if MatteUIDB.collectButtons then
         if not Minimap then
             addon.PrintError("Minimap is unavailable; addon buttons cannot be collected.")
             return
@@ -538,25 +538,25 @@ local function applyEnabled()
 end
 
 function drawer.RegisterSettings(category)
-    addon.CreateCheckbox(category, "SLATEUI_COLLECT_BUTTONS", "collectButtons", "Collect minimap buttons",
+    addon.CreateCheckbox(category, "MATTEUI_COLLECT_BUTTONS", "collectButtons", "Collect minimap buttons",
         "Collect addon launcher buttons in a drawer on the minimap. Disable to return them to their original positions.",
         applyEnabled)
 
-    local delaySetting = Settings.RegisterProxySetting(category, "SLATEUI_DRAWER_DELAY", Settings.VarType.Number,
-        "Button drawer close delay", defaultDelay, function() return SlateUIDB.drawerDelay end,
-        function(value) SlateUIDB.drawerDelay = value end)
+    local delaySetting = Settings.RegisterProxySetting(category, "MATTEUI_DRAWER_DELAY", Settings.VarType.Number,
+        "Button drawer close delay", defaultDelay, function() return MatteUIDB.drawerDelay end,
+        function(value) MatteUIDB.drawerDelay = value end)
     addon.CreateSlider(category, delaySetting, minDelay, maxDelay, 0.5, function(value)
         return string.format("%.1f s", value)
     end, "Seconds the minimap button drawer stays open after the mouse leaves it.")
 end
 
 function drawer.Initialize()
-    if SlateUIDB.collectButtons == nil then SlateUIDB.collectButtons = true end
-    if type(SlateUIDB.favorites) ~= "table" then SlateUIDB.favorites = {} end
-    if type(SlateUIDB.iconUsage) ~= "table" then SlateUIDB.iconUsage = {} end
-    local delay = SlateUIDB.drawerDelay
+    if MatteUIDB.collectButtons == nil then MatteUIDB.collectButtons = true end
+    if type(MatteUIDB.favorites) ~= "table" then MatteUIDB.favorites = {} end
+    if type(MatteUIDB.iconUsage) ~= "table" then MatteUIDB.iconUsage = {} end
+    local delay = MatteUIDB.drawerDelay
     if type(delay) ~= "number" or delay ~= delay then delay = defaultDelay end
-    SlateUIDB.drawerDelay = math.max(minDelay, math.min(maxDelay, delay))
+    MatteUIDB.drawerDelay = math.max(minDelay, math.min(maxDelay, delay))
     local events = CreateFrame("Frame")
     events:RegisterEvent("ADDON_LOADED")
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -565,7 +565,7 @@ function drawer.Initialize()
         if event == "PLAYER_REGEN_ENABLED" and deferred then
             applyEnabled()
         elseif event == "ADDON_LOADED" or event == "PLAYER_ENTERING_WORLD" then
-            if SlateUIDB.collectButtons then C_Timer.After(0, refresh) end
+            if MatteUIDB.collectButtons then C_Timer.After(0, refresh) end
         end
     end)
     applyEnabled()

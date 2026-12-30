@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generate SlateUI's rounded textures: white TGA files that the addon tints."""
+"""Generate MatteUI's rounded textures: white TGA files that the addon tints."""
 
 import struct
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parent.parent / "SlateUI" / "Media" / "Textures"
+OUTPUT = Path(__file__).resolve().parent.parent / "MatteUI" / "Media" / "Textures"
 SAMPLES = 4
 
 # name suffix: (rounded corners, edges that carry a border line)

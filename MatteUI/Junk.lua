@@ -4,7 +4,7 @@ local junk = {}
 addon.Junk = junk
 
 local function sellJunk()
-    if not SlateUIDB.autoSellJunk or IsShiftKeyDown() then return end
+    if not MatteUIDB.autoSellJunk or IsShiftKeyDown() then return end
     local merchant = C_MerchantFrame
     if merchant.IsSellAllJunkEnabled and not merchant.IsSellAllJunkEnabled() then return end
     local count = merchant.GetNumJunkItems()
@@ -14,12 +14,12 @@ local function sellJunk()
 end
 
 function junk.RegisterSettings(category)
-    addon.CreateCheckbox(category, "SLATEUI_AUTO_SELL_JUNK", "autoSellJunk", "Sell junk automatically",
+    addon.CreateCheckbox(category, "MATTEUI_AUTO_SELL_JUNK", "autoSellJunk", "Sell junk automatically",
         "Sell all junk when you open a vendor. Hold Shift while opening the vendor to keep it.")
 end
 
 function junk.Initialize()
-    if SlateUIDB.autoSellJunk == nil then SlateUIDB.autoSellJunk = true end
+    if MatteUIDB.autoSellJunk == nil then MatteUIDB.autoSellJunk = true end
     if not (C_MerchantFrame and C_MerchantFrame.SellAllJunkItems) then return end
     local events = CreateFrame("Frame")
     events:RegisterEvent("MERCHANT_SHOW")

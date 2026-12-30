@@ -10,11 +10,11 @@ C_MerchantFrame = {
     SellAllJunkItems = function() sold = sold + 1 end,
 }
 
-SlateUIDB = {}
+MatteUIDB = {}
 local addon = { Print = function(message) printed = message end }
-assert(loadfile("SlateUI/Junk.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/Junk.lua"))("MatteUI", addon)
 addon.Junk.Initialize()
-assert(SlateUIDB.autoSellJunk == true, "selling junk is on by default")
+assert(MatteUIDB.autoSellJunk == true, "selling junk is on by default")
 
 handler()
 assert(sold == 1 and printed:find("Sold 3 junk items%."), "opening a vendor sells junk")
@@ -30,7 +30,7 @@ assert(sold == 2, "Shift keeps the junk")
 shift, enabled = false, false
 handler()
 assert(sold == 2, "vendors that cannot buy junk are left alone")
-enabled, SlateUIDB.autoSellJunk = true, false
+enabled, MatteUIDB.autoSellJunk = true, false
 handler()
 assert(sold == 2, "the setting turns it off")
 io.write("Junk selling checks passed\n")

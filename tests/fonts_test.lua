@@ -59,18 +59,18 @@ local parent = register("GameFontNormal", fontObject("Fonts\\FRIZQT__.TTF", 12))
 local child = register("GameFontChild", fontObject(nil, nil, parent))
 local icons = register("AddonIconFont", fontObject("Interface\\AddOns\\Other\\icons.ttf", 10))
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
-SlateUIDB = {}
+MatteUIDB = {}
 
 local addon = { CreateSlider = function() end, Print = function() end }
 local locale = "enUS"
 function GetLocale() return locale end
-assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/Fonts.lua"))("MatteUI", addon)
 addon.Fonts.RegisterSettings({})
-local setting, sizeSetting = registered.SLATEUI_FONT, registered.SLATEUI_FONT_SCALE
+local setting, sizeSetting = registered.MATTEUI_FONT, registered.MATTEUI_FONT_SCALE
 addon.Fonts.Apply()
 assert(parent.path == "Fonts\\FRIZQT__.TTF", "the Blizzard default leaves fonts alone")
 addon.Fonts.Apply()
-assert(#shared == 1 and shared[1][1] == "font" and shared[1][2] == "Roundex" and shared[1][3]:find("SlateUI")
+assert(#shared == 1 and shared[1][1] == "font" and shared[1][2] == "Roundex" and shared[1][3]:find("MatteUI")
     and shared[1][4] == 128, "bundled fonts are shared once with other addons, and only the bundled ones")
 
 local labels = {}
@@ -79,7 +79,7 @@ assert(table.concat(labels, ",") == "Blizzard default,Arial Narrow,Custom,Friz Q
     "fonts are listed once each and unloadable files are left out")
 
 setting:SetValue("Custom")
-assert(SlateUIDB.fontPath == custom and parent.path == custom and parent.size == 12)
+assert(MatteUIDB.fontPath == custom and parent.path == custom and parent.size == 12)
 assert(child:GetFont() == custom and STANDARD_TEXT_FONT == custom)
 assert(icons.path == "Interface\\AddOns\\Other\\icons.ttf", "addon fonts are preserved")
 
@@ -88,7 +88,7 @@ addon.Fonts.Apply()
 assert(late.path == custom and late.size == 14, "fonts created later are replaced too")
 
 setting:SetValue("")
-assert(not SlateUIDB.font and parent.path == "Fonts\\FRIZQT__.TTF" and late.path == "Fonts\\ARIALN.TTF")
+assert(not MatteUIDB.font and parent.path == "Fonts\\FRIZQT__.TTF" and late.path == "Fonts\\ARIALN.TTF")
 assert(child:GetFont() == "Fonts\\FRIZQT__.TTF" and STANDARD_TEXT_FONT == "Fonts\\FRIZQT__.TTF")
 
 sizeSetting:SetValue(125)
@@ -121,19 +121,19 @@ assert(previewed.Custom == custom and previewed.Morpheus == "Fonts\\MORPHEUS.TTF
     "each option is drawn in its own font")
 
 addon.Fonts.Initialize()
-assert(SlateUIDB.font == false, "picking the Blizzard default survives the next login")
-SlateUIDB = {}
+assert(MatteUIDB.font == false, "picking the Blizzard default survives the next login")
+MatteUIDB = {}
 locale = "ruRU"
 addon.Fonts.Initialize()
-assert(SlateUIDB.font == nil, "clients Roundex cannot display keep Blizzard's font")
+assert(MatteUIDB.font == nil, "clients Roundex cannot display keep Blizzard's font")
 locale = "enUS"
 addon.Fonts.Initialize()
 addon.Fonts.Apply()
-assert(SlateUIDB.font == "Roundex" and parent.path:find("Roundex"), "Roundex is the default")
+assert(MatteUIDB.font == "Roundex" and parent.path:find("Roundex"), "Roundex is the default")
 local later = {}
 local savedLibStub = LibStub
 LibStub = nil
-assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", later)
+assert(loadfile("MatteUI/Fonts.lua"))("MatteUI", later)
 later.Fonts.Apply()
 shared = {}
 LibStub = savedLibStub

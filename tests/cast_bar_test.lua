@@ -38,7 +38,7 @@ local addon = {
     Surface = function(parent) surface.parent = parent return surface end,
     GetPaletteColor = function(key) return unpack(palette[key]) end,
 }
-assert(loadfile("SlateUI/CastBar.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/CastBar.lua"))("MatteUI", addon)
 addon.CastBar.Skin()
 addon.CastBar.Skin()
 

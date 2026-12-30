@@ -91,7 +91,7 @@ UIParent = CreateFrame("Frame", "UIParent")
 Minimap = CreateFrame("Minimap", "Minimap", UIParent)
 MinimapBackdrop = CreateFrame("Frame", "MinimapBackdrop", Minimap)
 MinimapCluster = { MinimapContainer = CreateFrame("Frame", nil, UIParent) }
-SlateUIDB = {}
+MatteUIDB = {}
 local icons = {}
 local library = {}
 function library:GetButtonList()
@@ -155,7 +155,7 @@ local addon = {
     Print = function() end, PrintError = function() end,
     CreateCheckbox = function(_, variable, key, _, _, onChange)
         settings[variable] = { checkbox = true, SetValue = function(_, value)
-            SlateUIDB[key] = value
+            MatteUIDB[key] = value
             onChange(value)
         end }
     end,
@@ -166,11 +166,11 @@ local addon = {
     end,
 }
 GameTooltip = {}
-assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
+assert(loadfile("MatteUI/MinimapButtons.lua"))("MatteUI", addon)
 addon.ButtonDrawer.Initialize()
 addon.ButtonDrawer.RegisterSettings({})
-assert(SlateUIDB.collectButtons and settings.SLATEUI_COLLECT_BUTTONS.checkbox)
-local panel, toggle = SlateUIMinimapDrawer, SlateUIMinimapDrawerToggle
+assert(MatteUIDB.collectButtons and settings.MATTEUI_COLLECT_BUTTONS.checkbox)
+local panel, toggle = MatteUIMinimapDrawer, MatteUIMinimapDrawerToggle
 assert(panel and toggle and not panel:IsShown() and toggle:IsShown())
 assert(first:GetParent():GetParent() == panel and standalone:GetParent():GetParent() == panel)
 assert(backdropButton:GetParent():GetParent() == panel and containerButton:GetParent():GetParent() == panel,
@@ -213,7 +213,7 @@ elapse(1.5)
 assert(panel:IsShown(), "reopening starts a fresh countdown")
 toggle.scripts.OnClick()
 assert(panel:IsShown(), "clicking after hovering must not close the drawer")
-settings.SLATEUI_DRAWER_DELAY:SetValue(5)
+settings.MATTEUI_DRAWER_DELAY:SetValue(5)
 elapse(4.5)
 assert(panel:IsShown(), "a changed delay applies to the existing drawer")
 elapse(0.6)
@@ -279,7 +279,7 @@ for _, frame in ipairs(frames) do
 end
 assert(eventFrame)
 combat = true
-settings.SLATEUI_COLLECT_BUTTONS:SetValue(false)
+settings.MATTEUI_COLLECT_BUTTONS:SetValue(false)
 assert(first:GetParent() == firstSlot, "disabling in combat must be deferred")
 combat = false
 eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
@@ -301,15 +301,15 @@ standalone.fadeOut.callback(standalone.fadeOut)
 assert(not standalone.fadeOut.stopped and standalone:GetAlpha() == 0,
     "disabled collector hooks must not interfere with addon behavior")
 assert(first.scripts.OnClick == handler and not hidden:IsShown())
-assert(not SlateUIMinimapButtonBar:IsShown() and not panel:IsShown() and timers[#timers].cancelled)
+assert(not MatteUIMinimapButtonBar:IsShown() and not panel:IsShown() and timers[#timers].cancelled)
 
 local frameCount = #frames
-settings.SLATEUI_COLLECT_BUTTONS:SetValue(true)
+settings.MATTEUI_COLLECT_BUTTONS:SetValue(true)
 assert(#frames == frameCount, "re-enabling should reuse existing drawer slots")
 assert(first:GetParent():GetParent() == panel)
 assert(first.border:GetAlpha() == 0 and first.icon:GetWidth() == 26)
 
-local bar = SlateUIMinimapButtonBar
+local bar = MatteUIMinimapButtonBar
 assert(toggle:GetParent() == bar)
 for i = 1, 20 do icons["Extra" .. i]:Hide() end
 backdropButton:Hide()
@@ -370,13 +370,13 @@ assert(onBar() == "First,BravoMinimapButton", "favorites can be dragged into a n
 drag(charlie, first)
 assert(onBar() == "Charlie,First", "dropping onto a favorite makes the dragged icon one")
 overlay(charlie).scripts.OnClick()
-assert(table.concat(SlateUIDB.favorites, ",") == "LibDBIcon10_First,BravoMinimapButton")
+assert(table.concat(MatteUIDB.favorites, ",") == "LibDBIcon10_First,BravoMinimapButton")
 click("Done")
 assert(not overlay(first):IsShown())
 assert(surfaceShown[1] == true, "without the title bar, the icon bar keeps its own background")
 assert(not divider:IsShown(), "the standalone icon bar needs no divider")
-SlateUIMinimapHeader = CreateFrame("Frame")
+MatteUIMinimapHeader = CreateFrame("Frame")
 addon.ButtonDrawer.Anchor()
-assert(divider:IsShown() and divider:GetParent() == SlateUIMinimapButtonBar
+assert(divider:IsShown() and divider:GetParent() == MatteUIMinimapButtonBar
     and not surfaceShown[#surfaceShown], "the joined icon bar uses a divider instead of its outer border")
 print("Minimap button drawer checks passed")

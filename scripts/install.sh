@@ -12,11 +12,11 @@ if [[ ! -d "$1" ]]; then
 fi
 
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-addon_dir="$project_dir/SlateUI"
+addon_dir="$project_dir/MatteUI"
 addons_dir=$(cd -- "$1" && pwd -P)
-target="$addons_dir/SlateUI"
+target="$addons_dir/MatteUI"
 
-if [[ ! -f "$addon_dir/SlateUI.toc" ]]; then
+if [[ ! -f "$addon_dir/MatteUI.toc" ]]; then
     printf 'Addon source not found: %s\n' "$addon_dir" >&2
     exit 1
 fi
