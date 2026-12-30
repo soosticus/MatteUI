@@ -6,8 +6,9 @@ addon.StatusBars = StatusBars
 local flat = "Interface\\Buttons\\WHITE8X8"
 local petLineHeight = 3
 local renownColor = { 0.31, 0.55, 0.85 }
-local containers, bars, petLines = {}, {}, {}
-local petEvents
+local questColor = { 1, 0.82, 0.3, 0.6 }
+local containers, bars, petLines, questRegions = {}, {}, {}, {}
+local events
 
 local function fillColor(bar)
     if bar.slateReaction then
@@ -26,6 +27,7 @@ local function paintBar(bar)
     if rested then
         local r, g, b = addon.GetPaletteColor("accent")
         rested:SetColorTexture(r, g, b, 0.35)
+        rested:SetHeight(statusBar:GetHeight())
     end
 end
 
@@ -70,6 +72,66 @@ local function updatePetLines()
     end
 end
 
+-- Experience waiting in completed quests that have not been turned in yet.
+local function completedQuestXP()
+    local total = 0
+    for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+        local info = C_QuestLog.GetInfo(index)
+        if info and not info.isHeader and info.questID and C_QuestLog.IsComplete(info.questID) then
+            total = total + (GetQuestLogRewardXP(info.questID) or 0)
+        end
+    end
+    return total
+end
+
+local function updateQuestRegions()
+    if #questRegions == 0 then return end
+    local current, maximum = UnitXP("player"), UnitXPMax("player")
+    local reward = maximum > 0 and completedQuestXP() or 0
+    for _, region in ipairs(questRegions) do
+        local width = region:GetParent():GetWidth()
+        local startX = math.min(current / maximum, 1) * width
+        local endX = math.min((current + reward) / maximum, 1) * width
+        if reward > 0 and endX > startX then
+            region:ClearAllPoints()
+            region:SetPoint("TOPLEFT", region:GetParent(), "TOPLEFT", startX, 0)
+            region:SetPoint("BOTTOMLEFT", region:GetParent(), "BOTTOMLEFT", startX, 0)
+            region:SetWidth(endX - startX)
+            region:Show()
+        else
+            region:Hide()
+        end
+    end
+end
+
+local function updateExperienceExtras()
+    updatePetLines()
+    updateQuestRegions()
+end
+
+local function registerEvents()
+    if events then return end
+    events = CreateFrame("Frame")
+    events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    events:RegisterEvent("PLAYER_XP_UPDATE")
+    events:RegisterEvent("PLAYER_LEVEL_UP")
+    events:RegisterEvent("QUEST_LOG_UPDATE")
+    events:RegisterUnitEvent("UNIT_PET", "player")
+    events:RegisterUnitEvent("UNIT_PET_EXPERIENCE", "pet")
+    events:SetScript("OnEvent", updateExperienceExtras)
+end
+
+local function addQuestRegion(bar)
+    local statusBar = bar.StatusBar
+    -- Drawn on the status bar above its fill; it begins where the fill ends, so the two never overlap.
+    local region = statusBar:CreateTexture(nil, "ARTWORK", nil, 1)
+    region:SetColorTexture(unpack(questColor))
+    region:Hide()
+    bar.SlateQuestRegion = region
+    questRegions[#questRegions + 1] = region
+    statusBar:HookScript("OnSizeChanged", updateQuestRegions)
+end
+
 local function addPetLine(bar)
     local line = CreateFrame("StatusBar", nil, bar)
     line:SetPoint("BOTTOMLEFT", bar.StatusBar, "BOTTOMLEFT")
@@ -83,20 +145,24 @@ local function addPetLine(bar)
     bar.SlatePetLine = line
     petLines[#petLines + 1] = line
     paintPetLine(line)
+end
+
+local function addExperienceExtras(bar)
+    addQuestRegion(bar)
+    addPetLine(bar)
     bar:HookScript("OnEnter", function()
-        local current, maximum = petExperience()
-        if current and GameTooltip:IsShown() then
-            GameTooltip:AddLine(("Pet experience: %d / %d"):format(current, maximum), 1, 1, 1)
-            GameTooltip:Show()
+        if not GameTooltip:IsShown() then return end
+        local reward = completedQuestXP()
+        if reward > 0 then
+            GameTooltip:AddLine(("Completed quests: %d XP"):format(reward), unpack(questColor, 1, 3))
         end
+        local current, maximum = petExperience()
+        if current then
+            GameTooltip:AddLine(("Pet experience: %d / %d"):format(current, maximum), 1, 1, 1)
+        end
+        GameTooltip:Show()
     end)
-    if not petEvents then
-        petEvents = CreateFrame("Frame")
-        petEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
-        petEvents:RegisterUnitEvent("UNIT_PET", "player")
-        petEvents:RegisterUnitEvent("UNIT_PET_EXPERIENCE", "pet")
-        petEvents:SetScript("OnEvent", updatePetLines)
-    end
+    registerEvents()
 end
 
 local function skinBar(bar, barIndex)
@@ -129,7 +195,7 @@ local function skinBar(bar, barIndex)
             texture:SetColorTexture(1, 1, 1, texture == tick.Normal and 0.6 or 0.9)
         end
     end
-    if barIndex == StatusTrackingBarInfo.BarsEnum.Experience then addPetLine(bar) end
+    if barIndex == StatusTrackingBarInfo.BarsEnum.Experience then addExperienceExtras(bar) end
     paintBar(bar)
 end
 
@@ -137,7 +203,11 @@ local function skinContainer(container)
     if not container then return end
     if not containers[container] then
         containers[container] = true
-        addon.Surface(container, 0.92)
+        -- Blizzard's bars use the fixed LOW strata, so a panel on the MEDIUM container would cover their fill.
+        local panel = CreateFrame("Frame", nil, container)
+        panel:SetAllPoints(container)
+        panel:SetFrameStrata("BACKGROUND")
+        addon.Surface(panel, 0.92)
         container.BarFrameTexture:SetAlpha(0)
         hooksecurefunc(container, "UpdateDividers", paintDividers)
         paintDividers(container)
@@ -148,7 +218,7 @@ end
 function StatusBars.Skin()
     skinContainer(MainStatusTrackingBarContainer)
     skinContainer(SecondaryStatusTrackingBarContainer)
-    updatePetLines()
+    updateExperienceExtras()
 end
 
 function StatusBars.Paint()
