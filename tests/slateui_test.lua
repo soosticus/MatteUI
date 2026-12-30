@@ -231,6 +231,28 @@ assert(TestPanel.textureCount == 2 and TestPanel.Bg.alpha == 0 and TestPanel.Nin
 event("ADDON_LOADED", "Blizzard_Test")
 assert(TestPanel.textureCount == 2, "loading another addon must not duplicate window skins")
 
+MicroMenu = CreateFrame("Frame")
+MicroMenu.BorderArt, MicroMenu.BackgroundArt = CreateFrame("Texture"), CreateFrame("Texture")
+CharacterMicroButton = CreateFrame("Button")
+CharacterMicroButton.Background = CreateFrame("Texture")
+CharacterBag0Slot = CreateFrame("Button")
+local bagNormal, bagPushed, divider = CreateFrame("Texture"), CreateFrame("Texture"), CreateFrame("Texture")
+function CharacterBag0Slot:GetNormalTexture() return bagNormal end
+function CharacterBag0Slot:GetPushedTexture() return bagPushed end
+local function pool(item)
+    return { EnumerateActive = function() return pairs(item and { [item] = true } or {}) end }
+end
+BagsBar = CreateFrame("Frame")
+BagsBar.UpdateDividers = function() end
+BagsBar.HorizontalDividersPool, BagsBar.VerticalDividersPool = pool(divider), pool()
+event("ADDON_LOADED", "Blizzard_MicroMenu")
+for _, art in ipairs({ MicroMenu.BorderArt, MicroMenu.BackgroundArt, CharacterMicroButton.Background,
+    bagNormal, bagPushed, divider }) do
+    assert(art.alpha == 0, "menu and bag bar art is hidden")
+end
+assert(barBackground(MicroMenu).ignoreInLayout and barBackground(BagsBar))
+assert(CharacterBag0Slot.textureCount == 1 and BagsBar.hooks.UpdateDividers)
+
 combat = true
 setting("LAYOUT"):SetValue("standard")
 assert(SlateUIDB.layout and not MainActionBar.point and layouts == 0)

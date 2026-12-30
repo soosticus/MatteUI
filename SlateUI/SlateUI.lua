@@ -114,6 +114,67 @@ local buttonPrefixes = {
     "PossessButton",
 }
 
+local bagButtons = {
+    "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot",
+    "CharacterBag2Slot", "CharacterBag3Slot", "CharacterReagentBag0Slot", "KeyRingButton",
+}
+
+local microButtons = {
+    "CharacterMicroButton", "ProfessionMicroButton", "SpellbookMicroButton", "TalentMicroButton",
+    "LegacyMicroButton", "QuestLogMicroButton", "HousingMicroButton", "GuildMicroButton",
+    "LFDMicroButton", "CollectionsMicroButton", "EJMicroButton", "HelpMicroButton",
+    "StoreMicroButton", "MainMenuMicroButton",
+}
+
+local function hideArt(...)
+    for i = 1, select("#", ...) do
+        local texture = select(i, ...)
+        if texture then texture:SetAlpha(0) end
+    end
+end
+
+local function skinMenuBar(bar)
+    if not bar or skinnedWindows[bar] then return end
+    skinnedWindows[bar] = true
+    -- A child frame, so the micro menu's grid layout does not treat the art as a button.
+    local holder = CreateFrame("Frame", nil, bar)
+    holder.ignoreInLayout = true
+    holder:SetFrameLevel(bar:GetFrameLevel())
+    holder:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3)
+    holder:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
+    addSurface(holder, nil, nil, 0.92)
+    hideArt(bar.BorderArt, bar.BackgroundArt)
+end
+
+local function hideBagDividers()
+    for _, pool in ipairs({ BagsBar.HorizontalDividersPool, BagsBar.VerticalDividersPool }) do
+        for divider in pool:EnumerateActive() do divider:SetAlpha(0) end
+    end
+end
+
+local function skinMenuBars()
+    skinMenuBar(MicroMenu)
+    for _, name in ipairs(microButtons) do
+        local button = _G[name]
+        if button then hideArt(button.Background, button.PushedBackground) end
+    end
+
+    skinMenuBar(BagsBar)
+    for _, name in ipairs(bagButtons) do
+        local button = _G[name]
+        if button and not skinnedButtons[button] then
+            skinnedButtons[button] = true
+            addSurface(button)
+            hideArt(button:GetNormalTexture(), button:GetPushedTexture())
+        end
+    end
+    if BagsBar and BagsBar.UpdateDividers and hooksecurefunc and not skinnedButtons[BagsBar] then
+        skinnedButtons[BagsBar] = true
+        hooksecurefunc(BagsBar, "UpdateDividers", hideBagDividers)
+        if BagsBar.HorizontalDividersPool then hideBagDividers() end
+    end
+end
+
 local function skinRegisteredWindows()
     if not UIPanelWindows then return end
     for name in pairs(UIPanelWindows) do
@@ -143,6 +204,7 @@ local function skinFrames()
             end
         end
     end
+    skinMenuBars()
     if MainActionBar then
         if MainActionBar.BorderArt then MainActionBar.BorderArt:SetAlpha(0) end
         if MainActionBar.EndCaps then MainActionBar.EndCaps:SetAlpha(0) end
