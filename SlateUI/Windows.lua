@@ -10,6 +10,7 @@ local hooked = {}
 local walked = {}
 local insets = {}
 local lines = {}      -- texture -> thin line drawn in its place
+local tabs = {}       -- tab button -> { surface, highlight }
 local closeButtons = {}
 local iconButtons = {}
 local scrollBoxes = {}
@@ -35,8 +36,6 @@ local rules = {
     { "^common%-sidetab%-selected", "ring", "accent" },
     { "^common%-sidetab%-hover", "fill", "accent", 0.18 },
     { "^common%-sidetab$", "fill", "background", 0.97 },
-    { "^_?uiframe%-activetab", "fill", "accent", 0.35 },
-    { "^_?uiframe%-tab", "fill", "background", 0.92 },
     { "^common%-button%-tertiary%-pressed", "fill", "accent", 0.4 },
     { "^common%-button%-tertiary%-hover", "fill", "accent", 0.25 },
     { "^common%-button%-tertiary%-disabled", "fill", "background", 0.5 },
@@ -144,6 +143,44 @@ local function styleTexture(texture)
     end
 end
 
+-- Bottom and top window tabs: Blizzard toggles overlapping active and inactive art pieces,
+-- so the pieces are hidden (by the uiframe rule) and each tab gets one rounded shape instead.
+local function paintTab(tab)
+    local skin = tabs[tab]
+    local selected = tab.LeftActive:IsShown()
+    local surface = skin.surface
+    surface.borderColor = selected and "accent" or nil
+    surface.opacity = selected and 0.97 or 0.75
+    local r, g, b = addon.GetPaletteColor("background")
+    if surface.background then surface.background:SetVertexColor(r, g, b, surface.opacity) end
+    r, g, b = addon.GetPaletteColor(surface.borderColor or "border")
+    surface.ring:SetVertexColor(r, g, b, 1)
+    r, g, b = addon.GetPaletteColor("accent")
+    skin.highlight:SetVertexColor(r, g, b, 0.15)
+end
+
+local function onTabState(tab)
+    if tabs[tab] then paintTab(tab) end
+end
+
+local function skinTab(tab)
+    if tabs[tab] or not (tab.LeftActive and tab.MiddleActive and tab.Left and tab.CreateTexture) then return end
+    -- Bottom tabs hang under the window, so their top stays open; top tabs are the reverse.
+    local shape = tab.isTopTab and "top" or "bottom"
+    local highlight = tab:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(tab)
+    highlight:SetTexture(addon.Media .. "fill-" .. shape)
+    if highlight.SetTextureSliceMargins then highlight:SetTextureSliceMargins(8, 8, 8, 8) end
+    tabs[tab] = { surface = addon.Surface(tab, 0.75, nil, shape), highlight = highlight }
+    paintTab(tab)
+end
+
+if hooksecurefunc then
+    for _, name in ipairs({ "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "PanelTemplates_SetDisabledTabState" }) do
+        if _G[name] then hooksecurefunc(name, onTabState) end
+    end
+end
+
 -- Race backdrops behind character models; Blizzard only retextures and re-alphas these, never shows them.
 local modelBackdrops = { "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay" }
 
@@ -191,6 +228,7 @@ end
 walk = function(frame, depth)
     if depth > 12 or (frame.IsForbidden and frame:IsForbidden()) then return end
     hideKeyed(frame, depth)
+    skinTab(frame)
     -- Item slots (equipment, bags) match the action buttons.
     if frame.IconBorder and (frame.icon or frame.Icon) and not iconButtons[frame] then
         iconButtons[frame] = true
@@ -226,6 +264,7 @@ function Windows.Skin(frame)
 end
 
 function Windows.Paint()
+    for tab in pairs(tabs) do paintTab(tab) end
     for texture, rule in pairs(styled) do
         if rule[2] ~= "hide" then paintTexture(texture, rule) end
     end

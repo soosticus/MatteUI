@@ -1,5 +1,6 @@
 local hooks = {}
 function hooksecurefunc(object, method, hook)
+    if type(object) == "string" then object, method, hook = _G, object, method end
     local original = object[method]
     object[method] = function(...)
         local result = original(...)
@@ -27,6 +28,7 @@ local function texture(atlas)
     function t:ClearAllPoints() self.points = {} end
     function t:SetPoint(point, relative) self.points[#self.points + 1] = { point, relative } end
     function t:SetWidth(w) self.width = w end
+    function t:SetAllPoints() end
     function t:SetHeight(h) self.height = h end
     return t
 end
@@ -58,6 +60,14 @@ local addon = { Media = "media\\" }
 function addon.GetPaletteColor(key) return unpack(palette[key]) end
 local borders, iconButtons = {}, {}
 function addon.Border(target) borders[#borders + 1] = target end
+local tabSurfaces = {}
+function addon.Surface(target, opacity, colorKey, shape)
+    local surface = { background = texture(), ring = texture(), opacity = opacity, shape = shape }
+    tabSurfaces[target] = surface
+    return surface
+end
+function PanelTemplates_SelectTab(tab) tab.LeftActive:Show() end
+function PanelTemplates_DeselectTab(tab) tab.LeftActive:Hide() end
 function addon.SkinIconButton(button, icon) iconButtons[#iconButtons + 1] = { button, icon } end
 
 local acquired
@@ -74,8 +84,8 @@ assert(W.Classify("RedButton-Exit")[2] == "hide")
 assert(W.Classify("RedButton-MiniCondense") == nil, "minimize buttons keep their art")
 assert(W.Classify("UI-Character-Info-Title")[2] == "fill")
 assert(W.Classify("common-sidetab-selected")[2] == "ring")
-assert(W.Classify("_uiframe-activetab-center")[3] == "accent")
-assert(W.Classify("uiframe-tab-left")[3] == "background")
+assert(W.Classify("_uiframe-activetab-center")[2] == "hide")
+assert(W.Classify("uiframe-tab-left")[2] == "hide")
 assert(W.Classify("!minimal-scrollbar-track-middle")[2] == "fill")
 assert(W.Classify("Interface-Icon") == nil and W.Classify(nil) == nil)
 
@@ -110,6 +120,12 @@ window.NineSlice, window.Bg, window.CloseButton, window.Inset = frame(), texture
 window.children[#window.children + 1] = close
 window.PortraitContainer = frame()
 
+local tabLeft, tabActive = texture("uiframe-tab-left"), texture("uiframe-activetab-left")
+local tab = frame({ tabLeft, tabActive })
+tab.Left, tab.LeftActive, tab.MiddleActive = tabLeft, tabActive, texture()
+tabActive.shown = false
+window.children[#window.children + 1] = tab
+
 W.Skin(window)
 assert(bg.alpha == 0, "chrome is hidden")
 assert(title.color and title.color[1] == 0.9 and title.color[4] == 0.22, "headers become flat accent")
@@ -133,6 +149,15 @@ assert(line.shown)
 assert(#iconButtons == 1 and iconButtons[1][1] == slot and iconButtons[1][2] == icon, "item slots match action buttons")
 assert(not model.BackgroundTopLeft.shown and not model.BackgroundOverlay.shown, "race backdrop hidden")
 
+local tabSurface = tabSurfaces[tab]
+assert(tabLeft.alpha == 0 and tabActive.alpha == 0 and not tabLeft.color, "tab art pieces are hidden, not filled")
+assert(tabSurface and tabSurface.shape == "bottom", "tabs get one shape, open toward the window")
+assert(tabSurface.ring.vertex[1] == 0.2 and tabSurface.background.vertex[4] == 0.75, "unselected tabs are dimmer with a border ring")
+PanelTemplates_SelectTab(tab)
+assert(tabSurface.ring.vertex[1] == 0.9 and tabSurface.background.vertex[4] == 0.97, "the selected tab gets an accent ring")
+PanelTemplates_DeselectTab(tab)
+assert(tabSurface.ring.vertex[1] == 0.2)
+PanelTemplates_SelectTab(tab)
 assert(acquired and acquired[1] == scrollBox, "scroll boxes skin pooled rows")
 acquired[2](nil, row)
 assert(row.regions[1].color[4] == 0.12, "pooled rows are styled")
@@ -149,6 +174,7 @@ assert(bg.alpha == 0)
 palette.accent, palette.border = { 0.3, 0.6, 0.9 }, { 0.5, 0.5, 0.5 }
 W.Paint()
 assert(selected.vertex[1] == 0.3, "theme changes repaint")
+assert(tabSurface.ring.vertex[1] == 0.3, "selected tabs repaint")
 assert(line.color[1] == 0.5 and insideBorder.vertex[1] == 0.5, "outlines and lines repaint")
 divider:SetAtlas("SomeIcon")
 assert(line.alpha == 0 and divider.alpha == 1, "unknown art restores the original and drops the line")
