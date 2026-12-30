@@ -1,6 +1,8 @@
 local _, addon = ...
 
-local batch, indicator, text
+local width, padding = 250, 4
+local batch, indicator, progress, text
+local ticks, tickCount = {}, nil
 
 local function stop()
     batch = nil
@@ -15,20 +17,52 @@ end
 local function update()
     local now = GetTime()
     local remaining = (batch.count - batch.completed) * batch.duration
+    local fraction = 0
     if batch.ends then
-        remaining = remaining - batch.duration + math.max(0, batch.ends - now)
+        local castRemaining = math.max(0, batch.ends - now)
+        remaining = remaining - batch.duration + castRemaining
+        fraction = math.max(0, 1 - castRemaining / batch.duration)
     end
+    progress:SetValue(batch.completed + fraction)
+    local r, g, b = addon.GetAccentColor()
+    progress:SetStatusBarColor(r, g, b, 0.35)
     text:SetFormattedText("Crafting %d/%d   %s left / ~%s total", batch.completed + 1, batch.count,
         formatTime(remaining), formatTime(now - batch.started + remaining))
+end
+
+local function setMilestones(count)
+    if tickCount == count then return end
+    tickCount = count
+    progress:SetMinMaxValues(0, count)
+    local index = 0
+    -- Thin out the marks on large batches so adjacent marks remain distinct.
+    for completed = math.ceil(count / 40), count - 1, math.ceil(count / 40) do
+        index = index + 1
+        local tick = ticks[index]
+        if not tick then
+            tick = progress:CreateTexture(nil, "OVERLAY")
+            tick:SetColorTexture(1, 1, 1, 0.55)
+            tick:SetSize(1, 3)
+            ticks[index] = tick
+        end
+        tick:ClearAllPoints()
+        tick:SetPoint("BOTTOM", progress, "BOTTOMLEFT", (width - 2 * padding) * completed / count, 0)
+        tick:Show()
+    end
+    for i = index + 1, #ticks do ticks[i]:Hide() end
 end
 
 local function show()
     if not indicator then
         indicator = CreateFrame("Frame", nil, UIParent)
-        indicator:SetSize(250, 24)
+        indicator:SetSize(width, 24)
         indicator:SetFrameStrata("MEDIUM")
         addon.Surface(indicator, 0.97)
-        text = indicator:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        progress = CreateFrame("StatusBar", nil, indicator)
+        progress:SetPoint("TOPLEFT", indicator, "TOPLEFT", padding, -2)
+        progress:SetPoint("BOTTOMRIGHT", indicator, "BOTTOMRIGHT", -padding, 2)
+        progress:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        text = progress:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         text:SetPoint("CENTER")
         indicator:SetScript("OnUpdate", update)
         addon.Paint()
@@ -40,6 +74,7 @@ local function show()
     else
         indicator:SetPoint("CENTER", UIParent, "CENTER", 0, -160)
     end
+    setMilestones(batch.count)
     update()
     indicator:Show()
 end

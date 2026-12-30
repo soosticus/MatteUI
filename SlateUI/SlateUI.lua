@@ -112,6 +112,7 @@ end
 addon.Surface = function(parent, opacity, colorKey, shape) return addSurface(parent, colorKey, shape, opacity) end
 addon.Border = addSurface
 addon.Paint = paint
+function addon.GetAccentColor() return unpack(colorProfile.accent) end
 
 function addon.CreateBottomDivider(parent)
     local divider = parent:CreateTexture(nil, "ARTWORK")
