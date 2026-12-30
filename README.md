@@ -38,6 +38,8 @@ When crafting or enchanting more than one item at a time, the batch indicator sh
 
 Open Blizzard's **Edit Mode** to preview and drag the batch indicator even when you aren't crafting. Right-click it to change its scale, center it on one or both axes, or restore its automatic position. SlateUI saves position and scale immediately in the selected layout profile, not in Blizzard's layout or its export.
 
+New movable SlateUI elements can register with `addon.EditMode.Register` using a stable element ID, a frame factory, and a default anchor. The optional Edit Mode callback controls the element's preview; the shared editor handles dragging, menus, and the saved placement.
+
 Addon minimap launchers are collected by default into a bar between the map and its title bar (under the map when the layout is off). The bar shows as many as fit, and its last position is the **...** button. Hover over (or click) it to open a drawer with the rest; the drawer closes after the mouse leaves it (2 seconds by default, adjustable from 0.5 to 10 with **Button drawer close delay** in settings), and page controls appear when needed.
 
 Icons are ordered with favorites first, then by how often you have clicked them, then alphabetically. Icons do not move while the mouse is over the bar or drawer. To manage favorites, open the drawer and press **Arrange**: click an icon to favorite or unfavorite it (favorites are outlined), and drag icons to set the favorite order. Dragging an icon onto a favorite makes it a favorite in that position. Press **Done** to finish.

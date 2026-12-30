@@ -177,6 +177,7 @@ assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/MinimapHeader.lua"))("SlateUI", addon)
+assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
 C_TradeSkillUI = { CraftRecipe = function() end, CraftEnchant = function() end, hooks = {} }
 EventRegistry = { RegisterCallback = function() end }
@@ -469,6 +470,8 @@ assert(MultiBar5.point[2] == PetActionBar)
 setting("LAYOUT"):SetValue("off")
 assert(not panelFrame.shown and not mapPanel.shown, "turning the layout off removes both backgrounds")
 defaultLayout.barSlots = { 1, 1 }
+defaultLayout.batchCraftX, defaultLayout.batchCraftY, defaultLayout.batchCraftScale = 30, 50, 0.85
+defaultLayout.placements = nil
 event("ADDON_LOADED", "SlateUI")
 assert(slots() == "1,2,9,0,3,4,5,0", "invalid saved order falls back to the default")
 
@@ -476,15 +479,13 @@ local function nameEntry(button, name)
     profileButtons[button]()
     profileDialog.callback(name)
 end
-addon.SetBatchCraftPosition(30, 50)
-addon.SetBatchCraftScale(0.85)
 nameEntry("New layout profile", " Shared ")
 local firstCharacter = SlateUICharacterDB
 assert(firstCharacter.layout == "Shared" and #setting("LAYOUT_PROFILE").options() == 2)
-assert(addon.GetBatchCraftPosition() == 30 and addon.GetBatchCraftScale() == 0.85,
-    "layout copies include the batch indicator position and scale")
-addon.SetBatchCraftPosition(75, 50)
-addon.SetBatchCraftScale(1.25)
+local placement = addon.GetElementPlacement("batchCraft")
+assert(placement.x == 30 and placement.y == 50 and placement.scale == 0.85,
+    "layout copies include the migrated batch indicator position and scale")
+placement.x, placement.scale = 75, 1.25
 assert(setting("BORDER"):GetValue() == "ff334d66" and setting("MINIMAP_SIZE"):GetValue() == 360,
     "copies start with the source profile's layout and colors")
 setting("MINIMAP_SIZE"):SetValue(160)
@@ -514,7 +515,8 @@ assert(not hasTheme("custom:Night") and setting("THEME"):GetValue() == "modified
     and setting("BACKGROUND"):GetValue() == "ff334d66", "deleting a preset keeps applied colors")
 
 setting("LAYOUT_PROFILE"):SetValue("Default")
-assert(addon.GetBatchCraftPosition() == 30 and addon.GetBatchCraftScale() == 0.85,
+placement = addon.GetElementPlacement("batchCraft")
+assert(placement.x == 30 and placement.scale == 0.85,
     "switching layouts restores that profile's batch indicator position and scale")
 assert(setting("MINIMAP_SIZE"):GetValue() == 360 and slots() == "1,2,9,0,3,4,5,0"
     and not panelFrame.shown and setting("BACKGROUND"):GetValue() == "ff334d66",
@@ -527,7 +529,8 @@ event("ADDON_LOADED", "SlateUI")
 assert(setting("LAYOUT_PROFILE"):GetValue() == "Shared" and setting("MINIMAP_SIZE"):GetValue() == 160
     and setting("MATCH_PROFILE_THEME"):GetValue() and setting("THEME"):GetValue() == "class:MAGE",
     "two characters share a layout while retaining independent color selections")
-assert(addon.GetBatchCraftPosition() == 75 and addon.GetBatchCraftScale() == 1.25,
+placement = addon.GetElementPlacement("batchCraft")
+assert(placement.x == 75 and placement.scale == 1.25,
     "characters sharing a layout also share the indicator position and scale")
 setting("MINIMAP_SIZE"):SetValue(170)
 SlateUICharacterDB = firstCharacter

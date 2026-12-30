@@ -34,9 +34,12 @@ function CreateFrame()
         SetSize = noOp, SetFrameStrata = noOp, RegisterEvent = noOp, RegisterUnitEvent = noOp,
         ClearAllPoints = noOp, SetPoint = function(self, _, target, _, x, y) self.anchor, self.x, self.y = target, x, y end,
         SetScript = function(self, event, callback) self[event] = callback end,
+        HookScript = function(self, event, callback) self[event] = callback end,
         Show = function(self) self.shown = true end, Hide = function(self) self.shown = false end,
         SetMovable = noOp, SetClampedToScreen = noOp, RegisterForDrag = noOp,
         EnableMouse = function(self, enabled) self.mouse = enabled end,
+        IsMouseEnabled = function(self) return self.mouse == true end,
+        GetFrameStrata = function() return "MEDIUM" end,
         SetScale = function(self, scale) self.scale = scale end,
         GetScale = function(self) return self.scale or 1 end,
         StartMoving = function(self) self.moving = true end,
@@ -67,13 +70,12 @@ function CreateFrame()
     return frame
 end
 
-local savedX, savedY, savedScale
+local positions = { batchCraft = {}, second = {} }
+local saved = positions.batchCraft
 local addon = { Surface = noOp, Paint = noOp, IsLayoutEnabled = function() return true end,
-    GetBatchCraftPosition = function() return savedX, savedY end,
-    SetBatchCraftPosition = function(x, y) savedX, savedY = x, y end,
-    GetBatchCraftScale = function() return savedScale or 1 end,
-    SetBatchCraftScale = function(scale) savedScale = scale end,
+    GetElementPlacement = function(id) return assert(positions[id]) end,
     GetAccentColor = function() return 0.4, 0.8, 0.6 end }
+assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
 addon.InitializeBatchCraft()
 local function cast(event, guid, spell)
@@ -127,23 +129,23 @@ indicator:OnDragStart()
 assert(indicator.moving)
 indicator.centerX, indicator.centerY = 560, 340
 indicator:OnDragStop()
-assert(not indicator.moving and savedX == 60 and savedY == 40)
+assert(not indicator.moving and saved.x == 60 and saved.y == 40)
 indicator.centerX, indicator.centerY = nil, nil
 indicator:OnMouseUp("RightButton")
 menu.Scale["125%"]()
 assert(menu.Scale["125% checked"]() and indicator.scale == 1.25 and indicator.x == 48 and indicator.y == 32,
     "scaling preserves the screen position")
 menu["Center horizontally"]()
-assert(savedX == 0 and savedY == 40)
+assert(saved.x == 0 and saved.y == 40)
 indicator:OnDragStart()
 indicator.centerX, indicator.centerY = 448, 272
 indicator:OnDragStop()
 indicator.centerX, indicator.centerY = nil, nil
-assert(savedX == 60 and savedY == 40, "dragging at a nondefault scale saves screen-space offsets")
+assert(saved.x == 60 and saved.y == 40, "dragging at a nondefault scale saves screen-space offsets")
 menu["Center vertically"]()
-assert(savedX == 60 and savedY == 0)
+assert(saved.x == 60 and saved.y == 0)
 menu["Center on screen"]()
-assert(savedX == 0 and savedY == 0)
+assert(saved.x == 0 and saved.y == 0)
 callbacks["EditMode.Exit"]()
 assert(not indicator.shown and not indicator.mouse)
 hooks.CraftRecipe(42, 2)
@@ -155,6 +157,24 @@ indicator:OnMouseUp("RightButton")
 menu["Reset position"]()
 callbacks["EditMode.Exit"]()
 assert(indicator.shown and not indicator.mouse and indicator.anchor == SlateUIMinimapHeader
-    and indicator.scale == 1.25 and not savedX and not savedY,
+    and indicator.scale == 1.25 and not saved.x and not saved.y,
     "reset returns to the automatic anchor without resetting scale, and exiting preserves an active batch")
+
+local second = addon.EditMode.Register({
+    id = "second", title = "Second widget", create = CreateFrame,
+    anchorDefault = function(frame) frame:SetPoint("CENTER", UIParent, "CENTER", 20, 20) end,
+    onEditModeChanged = function(active, control)
+        if active then control.GetFrame():Show() else control.GetFrame():Hide() end
+    end,
+})
+callbacks["EditMode.Enter"]()
+local widget = second.GetFrame()
+assert(widget.shown and widget.mouse)
+widget:OnMouseUp("RightButton")
+menu.Scale["150%"]()
+menu["Center on screen"]()
+assert(positions.second.x == 0 and positions.second.y == 0 and widget.scale == 1.5
+    and not saved.x and indicator.scale == 1.25, "registered elements use independent placements")
+callbacks["EditMode.Exit"]()
+assert(not widget.shown and not widget.mouse)
 print("Batch crafting indicator checks passed")

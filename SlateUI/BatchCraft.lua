@@ -3,7 +3,7 @@ local _, addon = ...
 local width, padding = 250, 4
 local batch, indicator, progress, text
 local ticks, tickCount = {}, nil
-local editing, dragging = false, false
+local editControl
 
 local function formatTime(seconds)
     local rounded = math.ceil(seconds)
@@ -49,100 +49,34 @@ local function setMilestones(count)
     for i = index + 1, #ticks do ticks[i]:Hide() end
 end
 
-function addon.RefreshBatchCraftPosition()
-    if not indicator or dragging then return end
-    local x, y = addon.GetBatchCraftPosition()
-    local scale = addon.GetBatchCraftScale()
+local function anchorDefault(frame, scale)
     local header = addon.IsLayoutEnabled() and SlateUIMinimapHeader
-    indicator:ClearAllPoints()
-    indicator:SetScale(scale)
-    -- Saved offsets are in UIParent units; anchors use the indicator's scaled units.
-    if x then
-        indicator:SetPoint("CENTER", UIParent, "CENTER", x / scale, y / scale)
-    elseif header then
-        indicator:SetPoint("BOTTOM", header, "TOP", 0, 10 / scale)
+    if header then
+        frame:SetPoint("BOTTOM", header, "TOP", 0, 10 / scale)
     else
-        indicator:SetPoint("CENTER", UIParent, "CENTER", 0, -160 / scale)
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, -160 / scale)
     end
 end
 
-local function currentOffsets()
-    local x, y = indicator:GetCenter()
-    local parentX, parentY = UIParent:GetCenter()
-    local scale = indicator:GetScale()
-    return x * scale - parentX, y * scale - parentY
+local function createIndicator()
+    indicator = CreateFrame("Frame", nil, UIParent)
+    indicator:SetSize(width, 24)
+    indicator:SetFrameStrata("MEDIUM")
+    addon.Surface(indicator, 0.97)
+    progress = CreateFrame("StatusBar", nil, indicator)
+    progress:SetPoint("TOPLEFT", indicator, "TOPLEFT", padding, -2)
+    progress:SetPoint("BOTTOMRIGHT", indicator, "BOTTOMRIGHT", -padding, 2)
+    progress:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    text = progress:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("CENTER")
+    indicator:SetScript("OnUpdate", update)
+    addon.Paint()
+    return indicator
 end
 
-local function finishDrag()
-    if not dragging then return end
-    dragging = false
-    indicator:StopMovingOrSizing()
-    addon.SetBatchCraftPosition(currentOffsets())
-    addon.RefreshBatchCraftPosition()
-end
-
-local function openEditMenu()
-    local function setPosition(x, y)
-        if not editing or dragging then return end
-        addon.SetBatchCraftPosition(x, y)
-        addon.RefreshBatchCraftPosition()
-    end
-    MenuUtil.CreateContextMenu(indicator, function(_, root)
-        root:CreateTitle("SlateUI Batch Crafting")
-        local scaleMenu = root:CreateButton("Scale")
-        for _, percent in ipairs({ 75, 85, 100, 115, 125, 150 }) do
-            scaleMenu:CreateRadio(percent .. "%", function(scale)
-                return addon.GetBatchCraftScale() == scale
-            end, function(scale)
-                if not editing or dragging then return end
-                addon.SetBatchCraftScale(scale)
-                addon.RefreshBatchCraftPosition()
-            end, percent / 100)
-        end
-        root:CreateButton("Center horizontally", function()
-            local _, y = currentOffsets()
-            setPosition(0, y)
-        end)
-        root:CreateButton("Center vertically", function()
-            local x = currentOffsets()
-            setPosition(x, 0)
-        end)
-        root:CreateButton("Center on screen", function() setPosition(0, 0) end)
-        root:CreateButton("Reset position", function() setPosition(nil, nil) end)
-    end)
-end
-
-local function show()
-    if not indicator then
-        indicator = CreateFrame("Frame", nil, UIParent)
-        indicator:SetSize(width, 24)
-        indicator:SetMovable(true)
-        indicator:SetClampedToScreen(true)
-        indicator:RegisterForDrag("LeftButton")
-        indicator:SetScript("OnDragStart", function()
-            if not editing then return end
-            dragging = true
-            indicator:StartMoving()
-        end)
-        indicator:SetScript("OnDragStop", finishDrag)
-        indicator:SetScript("OnMouseUp", function(_, button)
-            if editing and not dragging and button == "RightButton" then
-                openEditMenu()
-            end
-        end)
-        addon.Surface(indicator, 0.97)
-        progress = CreateFrame("StatusBar", nil, indicator)
-        progress:SetPoint("TOPLEFT", indicator, "TOPLEFT", padding, -2)
-        progress:SetPoint("BOTTOMRIGHT", indicator, "BOTTOMRIGHT", -padding, 2)
-        progress:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-        text = progress:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        text:SetPoint("CENTER")
-        indicator:SetScript("OnUpdate", update)
-        addon.Paint()
-    end
-    indicator:SetFrameStrata(editing and "HIGH" or "MEDIUM")
-    indicator:EnableMouse(editing)
-    addon.RefreshBatchCraftPosition()
+local function show(control)
+    control.GetFrame()
+    control.Refresh()
     if batch and batch.started then
         setMilestones(batch.count)
         update()
@@ -158,21 +92,7 @@ end
 
 local function stop()
     batch = nil
-    if editing then show() elseif indicator then indicator:Hide() end
-end
-
-local function enterEditMode()
-    editing = true
-    show()
-end
-
-local function exitEditMode()
-    if not editing then return end
-    editing = false
-    finishDrag()
-    indicator:SetFrameStrata("MEDIUM")
-    indicator:EnableMouse(false)
-    if not batch or not batch.started then indicator:Hide() end
+    if addon.EditMode.IsActive() then show(editControl) elseif indicator then indicator:Hide() end
 end
 
 local function recordCast(guid)
@@ -183,7 +103,7 @@ local function recordCast(guid)
     batch.started = batch.started or startMs / 1000
     batch.ends = endMs / 1000
     batch.duration = (endMs - startMs) / 1000
-    show()
+    show(editControl)
 end
 
 local function trackRequest(recipe, count)
@@ -195,10 +115,22 @@ local function trackRequest(recipe, count)
 end
 
 function addon.InitializeBatchCraft()
+    if editControl then return end
+    editControl = addon.EditMode.Register({
+        id = "batchCraft",
+        title = "SlateUI Batch Crafting",
+        create = createIndicator,
+        anchorDefault = anchorDefault,
+        onEditModeChanged = function(active, control)
+            if active then
+                show(control)
+            elseif not batch or not batch.started then
+                indicator:Hide()
+            end
+        end,
+    })
     hooksecurefunc(C_TradeSkillUI, "CraftRecipe", trackRequest)
     hooksecurefunc(C_TradeSkillUI, "CraftEnchant", trackRequest)
-    EventRegistry:RegisterCallback("EditMode.Enter", enterEditMode)
-    EventRegistry:RegisterCallback("EditMode.Exit", exitEditMode)
 
     local events = CreateFrame("Frame")
     events:RegisterEvent("UPDATE_TRADESKILL_CAST_STOPPED")
