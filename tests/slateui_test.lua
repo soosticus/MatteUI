@@ -96,9 +96,12 @@ function hooksecurefunc(object, name, callback)
 end
 Settings = { VarType = { Boolean = "boolean", Number = "number", String = "string" } }
 MinimalSliderWithSteppersMixin = { Label = { Right = "right" } }
+local panel = {}
 function Settings.RegisterVerticalLayoutCategory(name)
-    return { name = name, GetID = function() return name end }
+    return { name = name, GetID = function() return name end },
+        { AddInitializer = function(_, header) panel[#panel + 1] = "[" .. header .. "]" end }
 end
+function CreateSettingsListSectionHeaderInitializer(name) return name end
 function Settings.RegisterAddOnCategory(category) Settings.category = category end
 function Settings.OpenToCategory(id) Settings.opened = id end
 function Settings.RegisterProxySetting(category, key, valueType, label, default, getter, setter)
@@ -109,6 +112,7 @@ function Settings.RegisterProxySetting(category, key, valueType, label, default,
     end
     function setting:NotifyUpdate() self.notified = (self.notified or 0) + 1 end
     registeredSettings[key] = setting
+    panel[#panel + 1] = key:gsub("^SLATEUI_", "")
     return setting
 end
 function Settings.CreateCheckbox(category, setting) setting.control = "checkbox" end
@@ -170,6 +174,14 @@ SlateUIDB = { collectButtons = false }
 event("ADDON_LOADED", "SlateUI")
 assert(SlateUIDB.theme == 1 and not SlateUIDB.layout and SlateUIDB.minimapSize == 200)
 assert(not MainActionBar.point, "layout must be opt-in")
+assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
+    "[Layout] LAYOUT MINIMAP_SIZE",
+    "[Colors] THEME BACKGROUND BORDER ACCENT",
+    "[Text] FONT FONT_SCALE",
+    "[Action bar rows]",
+    "[Minimap buttons and title bar] COLLECT_BUTTONS DRAWER_DELAY",
+    "[Automation] AUTO_GOSSIP",
+}, " "), "settings are grouped under their section headers")
 SlashCmdList.SLATEUI("")
 assert(Settings.opened == "SlateUI" and Settings.category.name == "SlateUI")
 assert(setting("LAYOUT").control == "checkbox" and setting("THEME").control == "dropdown")

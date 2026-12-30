@@ -328,11 +328,13 @@ local function colorHex(color)
 end
 
 local function createSettings()
-    local category = Settings.RegisterVerticalLayoutCategory("SlateUI")
+    local category, categoryLayout = Settings.RegisterVerticalLayoutCategory("SlateUI")
     local colorSettings = {}
-    addon.ButtonDrawer.RegisterSettings(category)
-    addon.Gossip.RegisterSettings(category)
-    addon.LayerSwap.RegisterSettings(category)
+    local function section(name)
+        categoryLayout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
+    end
+
+    section("Layout")
     layoutSetting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT", Settings.VarType.Boolean,
         "Standard layout", false, function() return not not SlateUIDB.layout end, function(value)
             SlateUIDB.layout = value
@@ -358,6 +360,7 @@ local function createSettings()
     Settings.CreateSlider(category, sizeSetting, sliderOptions,
         "Size in UI units. The layout must be enabled; changes made in combat apply afterwards.")
 
+    section("Colors")
     local themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.Number,
         "Theme", 1, function() return SlateUIDB.theme end, function(value)
             setTheme(value)
@@ -381,8 +384,10 @@ local function createSettings()
         colorSettings[#colorSettings + 1] = setting
         Settings.CreateColorSwatch(category, setting)
     end
+    section("Text")
     addon.Fonts.RegisterSettings(category)
 
+    section("Action bar rows")
     local slotSettings = {}
     local function barChoices()
         local choices = Settings.CreateControlTextContainer()
@@ -411,6 +416,13 @@ local function createSettings()
         Settings.CreateDropdown(category, slotSettings[slot], barChoices,
             "Bar shown in this row beside the minimap. A bar removed from every row stays put until you /reload.")
     end
+
+    section("Minimap buttons and title bar")
+    addon.ButtonDrawer.RegisterSettings(category)
+    addon.LayerSwap.RegisterSettings(category)
+
+    section("Automation")
+    addon.Gossip.RegisterSettings(category)
 
     Settings.RegisterAddOnCategory(category)
     return category
