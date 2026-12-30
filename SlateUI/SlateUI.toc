@@ -10,6 +10,7 @@
 Fonts.lua
 MinimapButtons.lua
 Gossip.lua
+Junk.lua
 LayerSwap.lua
 MinimapHeader.lua
 EditMode.lua

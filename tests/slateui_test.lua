@@ -175,6 +175,7 @@ function CreateFont() return { SetFont = function() return true end } end
 assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/Gossip.lua"))("SlateUI", addon)
+assert(loadfile("SlateUI/Junk.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/MinimapHeader.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
@@ -232,7 +233,7 @@ assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
     "[Text] FONT FONT_SCALE",
     "[Action bar rows]",
     "[Minimap buttons and title bar] COLLECT_BUTTONS DRAWER_DELAY",
-    "[Automation] AUTO_GOSSIP",
+    "[Automations] AUTO_GOSSIP AUTO_SELL_JUNK",
 }, " "), "settings are grouped under their section headers")
 SlashCmdList.SLATEUI("")
 assert(Settings.opened == "SlateUI" and Settings.category.name == "SlateUI")

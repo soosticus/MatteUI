@@ -843,8 +843,9 @@ local function createSettings()
     addon.ButtonDrawer.RegisterSettings(category)
     addon.LayerSwap.RegisterSettings(category)
 
-    section("Automation")
+    section("Automations")
     addon.Gossip.RegisterSettings(category)
+    addon.Junk.RegisterSettings(category)
 
     Settings.RegisterAddOnCategory(category)
     return category
@@ -874,6 +875,7 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         initializeProfiles()
         addon.ButtonDrawer.Initialize()
         addon.Gossip.Initialize()
+        addon.Junk.Initialize()
         addon.LayerSwap.Initialize()
         addon.Fonts.Initialize()
         addon.InitializeBatchCraft()
