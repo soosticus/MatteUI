@@ -8,7 +8,7 @@ local byButton = {}
 local freeSlots = {}
 local fadeHooked, clickHooked = {}, {}
 local panel, toggle, pageLabel, previousButton, nextButton, arrangeButton, ticker
-local bar, barEdges
+local bar, barSurface, barDivider
 local page = 1
 local deferred = false
 local arranging, dragging = false, nil
@@ -262,7 +262,7 @@ local function makeOverlay(slot)
     overlay:SetAllPoints(slot)
     overlay:SetFrameStrata(slot:GetFrameStrata())
     overlay:SetFrameLevel(slot:GetFrameLevel() + 10)
-    overlay.edges = addon.Border(overlay, "accent")
+    overlay.outline = addon.Border(overlay, "accent")
     overlay:RegisterForDrag("LeftButton")
     overlay:SetScript("OnClick", function() toggleFavorite(slot.record.name) end)
     overlay:SetScript("OnDragStart", function() dragging = slot.record.name end)
@@ -299,7 +299,7 @@ local function updateOverlay(record)
     end
     overlay = overlay or makeOverlay(slot)
     local favorite = favoriteIndex(record.name) ~= nil
-    for _, edge in ipairs(overlay.edges) do edge:SetShown(favorite) end
+    overlay.outline.ring:SetShown(favorite)
     overlay:Show()
     addon.Paint()
 end
@@ -423,7 +423,10 @@ function drawer.Anchor()
         bar:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, 0)
         panel:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -4)
     end
-    barEdges[2]:SetShown(not title)
+    -- Under the title bar, the panel behind the map is the bar's background.
+    addon.ShowSurface(barSurface, not title)
+    barDivider:SetShown(title ~= nil)
+    addon.Paint()
     redraw()
 end
 
@@ -439,7 +442,8 @@ local function createDrawer()
     bar:SetFrameStrata("MEDIUM")
     bar:SetFrameLevel(5)
     bar:EnableMouse(true)
-    barEdges = addon.Surface(bar, 0.97, "accent")
+    barSurface = addon.Surface(bar, 0.97, "accent")
+    barDivider = addon.CreateBottomDivider(bar)
 
     panel = CreateFrame("Frame", "SlateUIMinimapDrawer", UIParent)
     panel:SetSize(220, 170)

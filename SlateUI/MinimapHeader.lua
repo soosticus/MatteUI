@@ -96,6 +96,8 @@ function header.Anchor()
     bar:ClearAllPoints()
     bar:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 0)
     bar:SetPoint("BOTTOMRIGHT", below, "TOPRIGHT", 0, 0)
+    -- The panel behind the map grows to include the title and icon bars.
+    if addon.UpdatePanel then addon.UpdatePanel() end
 end
 
 function header.Apply()
@@ -105,8 +107,7 @@ function header.Apply()
         bar.ignoreInLayout = true
         bar:SetHeight(height)
         bar:SetFrameLevel(MinimapCluster:GetFrameLevel() + 1)
-        -- No bottom edge, so the bar and the map share one outline.
-        addon.Surface(bar, 0.97, "accent")[2]:Hide()
+        addon.CreateBottomDivider(bar)
     end
     if not hooked and hooksecurefunc then
         hooked = true

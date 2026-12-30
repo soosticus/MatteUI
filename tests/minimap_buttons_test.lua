@@ -149,12 +149,19 @@ local otherParent = CreateFrame("Frame", "OtherAddon")
 local ownedElsewhere = makeIcon("LibDBIcon10_Other", otherParent)
 icons.Other = ownedElsewhere
 
-local function edges()
-    local result = {}
-    for i = 1, 4 do result[i] = CreateFrame("Texture") end
-    return result
+local function surface()
+    return { ring = CreateFrame("Texture") }
 end
-local addon = { Surface = edges, Border = edges, Paint = function() end }
+local surfaceShown = {}
+local divider
+local addon = {
+    Surface = surface, Border = surface, Paint = function() end,
+    ShowSurface = function(record, shown) surfaceShown[#surfaceShown + 1] = shown end,
+    CreateBottomDivider = function(parent)
+        divider = CreateFrame("Texture", nil, parent)
+        return divider
+    end,
+}
 GameTooltip = {}
 assert(loadfile("SlateUI/MinimapButtons.lua"))("SlateUI", addon)
 addon.ButtonDrawer.Initialize()
@@ -363,4 +370,10 @@ overlay(charlie).scripts.OnClick()
 assert(table.concat(SlateUIDB.favorites, ",") == "LibDBIcon10_First,BravoMinimapButton")
 click("Done")
 assert(not overlay(first):IsShown())
+assert(surfaceShown[1] == true, "without the title bar, the icon bar keeps its own background")
+assert(not divider:IsShown(), "the standalone icon bar needs no divider")
+SlateUIMinimapHeader = CreateFrame("Frame")
+addon.ButtonDrawer.Anchor()
+assert(divider:IsShown() and divider:GetParent() == SlateUIMinimapButtonBar
+    and not surfaceShown[#surfaceShown], "the joined icon bar uses a divider instead of its outer border")
 print("Minimap button drawer checks passed")

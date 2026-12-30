@@ -3,11 +3,16 @@ local combat = false
 local layouts = 0
 
 local methods = {}
-function methods:SetPoint(...) self.point = { ... } end
-function methods:ClearAllPoints() self.point = nil end
+function methods:SetPoint(...)
+    self.point = { ... }
+    self.points = self.points or {}
+    self.points[self.point[1]] = self.point
+end
+function methods:ClearAllPoints() self.point, self.points = nil, nil end
 function methods:SetSize(w, h) self.width, self.height = w, h end
 function methods:GetWidth() return self.width or 1920 end
 function methods:GetHeight() return self.height or 1080 end
+function methods:GetTop() return self.top end
 function methods:GetEffectiveScale() return self.effectiveScale or 1 end
 function methods:SetScale(scale) self.scale = scale end
 function methods:SetClampedToScreen(clamped) self.clamped = clamped end
@@ -18,11 +23,13 @@ function methods:SetFrameLevel(level) self.level = level end
 function methods:SetScript(name, callback) self.scripts[name] = callback end
 function methods:RegisterEvent(name) self.events[name] = true end
 function methods:SetText(text) self.text = text end
-function methods:SetColorTexture(...) self.color = { ... } end
+function methods:SetVertexColor(...) self.color = { ... } end
+methods.SetColorTexture = methods.SetVertexColor
 function methods:SetAlpha(alpha) self.alpha = alpha end
 function methods:Show() self.shown = true end
 function methods:Hide() self.shown = false end
 function methods:IsShown() return self.shown end
+function methods:SetHeight(height) self.height = height end
 function methods:CreateTexture()
     self.textureCount = (self.textureCount or 0) + 1
     local texture = setmetatable({ scripts = {}, events = {} }, { __index = methods })
@@ -32,14 +39,14 @@ function methods:CreateTexture()
 end
 function methods:CreateFontString() return self:CreateTexture() end
 for _, name in ipairs({
-    "SetAllPoints", "SetHeight", "SetWidth", "SetFrameStrata", "EnableMouse",
+    "SetAllPoints", "SetWidth", "SetFrameStrata", "EnableMouse",
     "SetMovable", "RegisterForDrag", "SetTextColor", "SetJustifyH",
     "StartMoving", "StopMovingOrSizing", "SetWordWrap", "SetTexture",
 }) do methods[name] = function() end end
 function methods:HookScript(name, callback) self.hooks[name] = callback end
 
 function CreateFrame(kind, name, parent, template)
-    local object = setmetatable({ scripts = {}, events = {}, hooks = {}, settings = {}, kind = kind }, { __index = methods })
+    local object = setmetatable({ scripts = {}, events = {}, hooks = {}, settings = {}, kind = kind, parent = parent }, { __index = methods })
     objects[#objects + 1] = object
     if name then _G[name] = object end
     return object
@@ -69,11 +76,12 @@ MultiBarLeft = CreateFrame("Frame")
 MultiBarRight = CreateFrame("Frame")
 MultiBar5 = CreateFrame("Frame")
 for _, bar in ipairs({ MainActionBar, MultiBarBottomLeft, MultiBarBottomRight, MultiBarLeft, MultiBarRight, MultiBar5 }) do
-    bar.width = 454
+    bar.width, bar.height, bar.shown = 454, 45, true
 end
 PetActionBar = CreateFrame("Frame")
 StanceBar = CreateFrame("Frame")
 for _, bar in ipairs({ PetActionBar, StanceBar }) do
+    bar.height, bar.shown = 30, false
     function bar:BreakFromFrameManager() self.ignoreFramePositionManager = true end
 end
 EditModeManagerFrame = CreateFrame("Frame")
@@ -176,9 +184,12 @@ local function event(name, arg) eventFrame.scripts.OnEvent(eventFrame, name, arg
 local function setting(name) return assert(registeredSettings["SLATEUI_" .. name]) end
 
 SlateUIDB = { collectButtons = false }
-local panelIndex = #objects + 1
 event("ADDON_LOADED", "SlateUI")
-local bottomPanel = objects[panelIndex]
+local function barBackground(bar)
+    for _, object in ipairs(objects) do
+        if object.parent == bar then return object end
+    end
+end
 assert(SlateUIDB.theme == 1 and SlateUIDB.layout == "standard" and SlateUIDB.minimapSize == 200)
 assert(not MainActionBar.point, "frames move once the player enters the world")
 assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
@@ -195,8 +206,8 @@ assert(setting("LAYOUT").control == "dropdown" and setting("THEME").control == "
 assert(#setting("LAYOUT").options() == 2 and parented[setting("MINIMAP_SIZE")]()
     and parented[setting("BAR_SLOT8")]())
 setting("LAYOUT"):SetValue("off")
-assert(SlateUIDB.layout == false and bottomPanel.shown == false and not parented[setting("MINIMAP_SIZE")](),
-    "turning the layout off hides the panel and disables its settings")
+assert(SlateUIDB.layout == false and not parented[setting("MINIMAP_SIZE")](),
+    "turning the layout off disables its settings")
 assert(setting("COLLECT_BUTTONS").control == "checkbox" and not setting("COLLECT_BUTTONS"):GetValue())
 assert(#setting("THEME").options() == 3)
 assert(setting("MINIMAP_SIZE").options.min == 120 and setting("MINIMAP_SIZE").options.max == 360)
@@ -216,13 +227,12 @@ TestPanel = CreateFrame("Frame")
 TestPanel.Bg = CreateFrame("Frame")
 TestPanel.NineSlice = CreateFrame("Frame")
 event("ADDON_LOADED", "Blizzard_Test")
-assert(TestPanel.textureCount == 5 and TestPanel.Bg.alpha == 0 and TestPanel.NineSlice.alpha == 0)
+assert(TestPanel.textureCount == 2 and TestPanel.Bg.alpha == 0 and TestPanel.NineSlice.alpha == 0)
 event("ADDON_LOADED", "Blizzard_Test")
-assert(TestPanel.textureCount == 5, "loading another addon must not duplicate window skins")
+assert(TestPanel.textureCount == 2, "loading another addon must not duplicate window skins")
 
 combat = true
 setting("LAYOUT"):SetValue("standard")
-assert(bottomPanel.shown)
 assert(SlateUIDB.layout and not MainActionBar.point and layouts == 0)
 setting("MINIMAP_SIZE"):SetValue(300)
 assert(SlateUIDB.minimapSize == 300 and not Minimap.point)
@@ -234,9 +244,55 @@ end
 assert(ChatFrame2.isDocked)
 assert(Minimap.point[1] == "BOTTOM" and Minimap.point[2] == UIParent and Minimap.point[5] == 4)
 assert(Minimap.width == 300 and Minimap.height == 300 and MinimapCluster.clamped)
-assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and GetMinimapShape() == "SQUARE")
+assert(Minimap.mask == "Interface\\AddOns\\SlateUI\\Media\\Textures\\minimap-mask" and GetMinimapShape() == "SQUARE")
+local function barPanel()
+    for _, object in ipairs(objects) do
+        if object.parent == UIParent and object.points and object.points.BOTTOMLEFT
+            and object.points.BOTTOMLEFT[2] == UIParent and object.textures then return object end
+    end
+end
+local panelFrame = assert(barPanel(), "one panel spans the screen")
+local mapPanel
+for _, object in ipairs(objects) do
+    if object.parent == UIParent and object.points and object.points.TOPLEFT
+        and object.points.TOPLEFT[2] == SlateUIMinimapHeader then mapPanel = object end
+end
+assert(mapPanel and mapPanel.shown, "the minimap has a raised background")
+-- The taller right side has three 45px rows, two 4px gaps, and 10px of padding.
+assert(panelFrame.shown and panelFrame.height == 153)
+assert(panelFrame.points.BOTTOMRIGHT[2] == UIParent, "the panel reaches both screen edges")
+assert(mapPanel.points.TOPLEFT[4] == -4 and mapPanel.points.TOPLEFT[5] == 4
+    and mapPanel.points.BOTTOMRIGHT[4] == 4 and mapPanel.points.BOTTOMRIGHT[5] == 149,
+    "the map backing has four units of padding and joins the panel")
+assert(not panelFrame.textures[2].shown and not mapPanel.textures[2].shown
+    and not Minimap.textureCount, "the joined background has no border around the map")
+MultiBarLeft:Hide()
+MultiBarLeft.hooks.OnHide()
+assert(panelFrame.height == 104, "hidden bars do not count towards the panel height")
+assert(mapPanel.points.BOTTOMRIGHT[5] == 100, "the backing follows the panel height")
+MultiBarLeft:Show()
+MultiBarLeft.height = 300
+MultiBarLeft.hooks.OnShow()
+assert(not mapPanel.shown, "the raised backing is hidden when the main panel already covers the map")
+MultiBarLeft.height = 45
+MultiBarLeft.hooks.OnShow()
+assert(mapPanel.shown and panelFrame.height == 153)
 setting("ACCENT"):SetValue("ff334d66")
-assert(math.abs(Minimap.textures[1].color[1] - 0.2) < 0.001, "accent color must update the minimap border")
+assert(math.abs(SlateUIDB.accent[1] - 0.2) < 0.001)
+local titleDivider = SlateUIMinimapHeader.textures[1]
+assert(SlateUIMinimapHeader.textureCount == 1 and titleDivider.height == 1
+    and titleDivider.points.BOTTOMLEFT[2] == SlateUIMinimapHeader
+    and titleDivider.points.BOTTOMRIGHT[2] == SlateUIMinimapHeader,
+    "the title bar has just one thin line along its bottom edge")
+setting("BORDER"):SetValue("ff334d66")
+assert(math.abs(titleDivider.color[1] - 0.2) < 0.001, "the divider follows the border color")
+assert(mapPanel.points.TOPLEFT[2] == SlateUIMinimapHeader, "the map backing reaches the title bar")
+SlateUIMinimapHeader.top = 500
+MultiBarLeft.height = 360
+MultiBarLeft.hooks.OnShow()
+assert(mapPanel.shown, "a title bar above the bars keeps the raised backing")
+SlateUIMinimapHeader.top, MultiBarLeft.height = nil, 45
+MultiBarLeft.hooks.OnShow()
 local header = SlateUIMinimapHeader
 local zone, mail = MinimapCluster.ZoneTextButton, MinimapCluster.IndicatorFrame.MailFrame
 assert(header.point[2] == Minimap and MinimapCluster.Tracking.point[2] == header)
@@ -285,14 +341,14 @@ event("PLAYER_ENTERING_WORLD")
 assert(Minimap.width == 240 and SlateUIDB.minimapSize == 240 and layouts == 4)
 Minimap.mask = "round"
 MinimapCluster.hooks.UpdateMinimapConfig()
-assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground")
+assert(Minimap.mask == "Interface\\AddOns\\SlateUI\\Media\\Textures\\minimap-mask")
 combat = true
 Minimap.mask = "round"
 MinimapCluster.hooks.UpdateMinimapConfig()
 assert(Minimap.mask == "round", "minimap updates must wait for combat to end")
 combat = false
 event("PLAYER_REGEN_ENABLED")
-assert(Minimap.mask == "Interface\\ChatFrame\\ChatFrameBackground" and layouts == 5)
+assert(Minimap.mask == "Interface\\AddOns\\SlateUI\\Media\\Textures\\minimap-mask" and layouts == 5)
 UIParent.width = 1024
 event("DISPLAY_SIZE_CHANGED")
 assert(MainActionBar.scale < 1, "bars should scale to fit beside the map")
@@ -331,6 +387,8 @@ setting("BAR_SLOT7"):SetValue(9)
 assert(slots() == "1,3,0,0,2,4,9,6")
 assert(StanceBar.point[2] == MultiBarRight and PetActionBar.point[2] == StanceBar)
 assert(MultiBar5.point[2] == PetActionBar)
+setting("LAYOUT"):SetValue("off")
+assert(not panelFrame.shown and not mapPanel.shown, "turning the layout off removes both backgrounds")
 SlateUIDB.barSlots = { 1, 1 }
 event("ADDON_LOADED", "SlateUI")
 assert(slots() == "1,2,9,0,3,4,5,0", "invalid saved order falls back to the default")

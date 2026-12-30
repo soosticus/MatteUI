@@ -8,11 +8,14 @@ local themes = {
 }
 
 local surfaces = {}
+local dividers = {}
 local skinnedWindows = {}
 local skinnedButtons = {}
 local settingsCategory
 local layoutSetting
-local bottomPanel
+local barPanel, mapPanel, panelSides, panelScale
+local watchedBars = {}
+local media = "Interface\\AddOns\\SlateUI\\Media\\Textures\\"
 local pendingLayout = false
 local minimapHooked = false
 local windowHooked = false
@@ -35,54 +38,56 @@ local function paint()
     for _, surface in ipairs(surfaces) do
         local bg, border = SlateUIDB.background, SlateUIDB[surface.borderColor or "border"]
         if surface.background then
-            surface.background:SetColorTexture(bg[1], bg[2], bg[3], surface.opacity)
+            surface.background:SetVertexColor(bg[1], bg[2], bg[3], surface.opacity)
         end
-        for _, edge in ipairs(surface.edges) do
-            edge:SetColorTexture(border[1], border[2], border[3], 1)
-        end
+        surface.ring:SetVertexColor(border[1], border[2], border[3], 1)
+    end
+    local border = SlateUIDB.border
+    for _, divider in ipairs(dividers) do
+        divider:SetColorTexture(border[1], border[2], border[3], 0.65)
     end
 end
 
-local function flatBorder(parent, colorKey)
-    local edges = {}
-    for i = 1, 4 do
-        edges[i] = parent:CreateTexture(nil, "OVERLAY", nil, 7)
-    end
-    edges[1]:SetPoint("TOPLEFT")
-    edges[1]:SetPoint("TOPRIGHT")
-    edges[1]:SetHeight(1)
-    edges[2]:SetPoint("BOTTOMLEFT")
-    edges[2]:SetPoint("BOTTOMRIGHT")
-    edges[2]:SetHeight(1)
-    edges[3]:SetPoint("TOPLEFT")
-    edges[3]:SetPoint("BOTTOMLEFT")
-    edges[3]:SetWidth(1)
-    edges[4]:SetPoint("TOPRIGHT")
-    edges[4]:SetPoint("BOTTOMRIGHT")
-    edges[4]:SetWidth(1)
-    surfaces[#surfaces + 1] = { edges = edges, borderColor = colorKey }
-    return edges
+local function roundedTexture(parent, layer, sublevel)
+    local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+    texture:SetAllPoints(parent)
+    -- Nine-slicing keeps the corner radius the same at every size.
+    if texture.SetTextureSliceMargins then texture:SetTextureSliceMargins(8, 8, 8, 8) end
+    return texture
 end
 
-local function surface(parent, opacity, borderColor)
-    local background = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
-    background:SetAllPoints(parent)
-    surfaces[#surfaces + 1] = { background = background, edges = {}, opacity = opacity }
-    return flatBorder(parent, borderColor)
+-- "top" and "bottom" round only that end, and "middle" neither, for pieces stacked into one shape.
+local function setShape(surface, shape)
+    local suffix = shape and ("-" .. shape) or ""
+    surface.ring:SetTexture(media .. "ring" .. suffix)
+    if surface.background then surface.background:SetTexture(media .. "fill" .. suffix) end
 end
 
-addon.Surface = surface
-addon.Border = flatBorder
+local function addSurface(parent, colorKey, shape, opacity)
+    local surface = { borderColor = colorKey, opacity = opacity }
+    if opacity then surface.background = roundedTexture(parent, "BACKGROUND", -8) end
+    surface.ring = roundedTexture(parent, "OVERLAY", 7)
+    setShape(surface, shape)
+    surfaces[#surfaces + 1] = surface
+    return surface
+end
+
+addon.Surface = function(parent, opacity, colorKey, shape) return addSurface(parent, colorKey, shape, opacity) end
+addon.Border = addSurface
 addon.Paint = paint
 
-local function makePanel()
-    local panel = CreateFrame("Frame", nil, UIParent)
-    panel:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
-    panel:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, 0)
-    panel:SetHeight(130)
-    panel:SetFrameStrata("BACKGROUND")
-    surface(panel, 0.92)
-    return panel
+function addon.CreateBottomDivider(parent)
+    local divider = parent:CreateTexture(nil, "ARTWORK")
+    divider:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT")
+    divider:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT")
+    divider:SetHeight(1)
+    dividers[#dividers + 1] = divider
+    return divider
+end
+
+function addon.ShowSurface(surface, shown)
+    surface.ring:SetShown(shown)
+    if surface.background then surface.background:SetShown(shown) end
 end
 
 local windowNames = {
@@ -97,7 +102,7 @@ local windowNames = {
 local function skinWindow(frame)
     if not frame or skinnedWindows[frame] or not frame.CreateTexture then return end
     skinnedWindows[frame] = true
-    surface(frame, 0.97)
+    addSurface(frame, nil, nil, 0.97)
     if frame.Bg and frame.Bg.SetAlpha then frame.Bg:SetAlpha(0) end
     if frame.NineSlice and frame.NineSlice.SetAlpha then frame.NineSlice:SetAlpha(0) end
 end
@@ -125,7 +130,14 @@ local function skinFrames()
             local button = _G[prefix .. i]
             if button and not skinnedButtons[button] then
                 skinnedButtons[button] = true
-                flatBorder(button)
+                addSurface(button)
+                local icon = button.icon
+                if icon and icon.AddMaskTexture and button.CreateMaskTexture then
+                    local mask = button:CreateMaskTexture()
+                    mask:SetTexture(media .. "mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                    mask:SetAllPoints(icon)
+                    icon:AddMaskTexture(mask)
+                end
                 local normal = button.NormalTexture or (button.GetNormalTexture and button:GetNormalTexture())
                 if normal and normal.SetAlpha then normal:SetAlpha(0) end
             end
@@ -159,7 +171,7 @@ local function squareMinimap()
         pendingLayout = true
         return
     end
-    Minimap:SetMaskTexture("Interface\\ChatFrame\\ChatFrameBackground")
+    Minimap:SetMaskTexture(media .. "minimap-mask")
     if MinimapCompassTexture then MinimapCompassTexture:Hide() end
     if MinimapCompassTextureUnderlay then MinimapCompassTextureUnderlay:Hide() end
 end
@@ -242,12 +254,58 @@ local function sideBars(firstSlot)
     return bars
 end
 
+-- Top of the minimap stack (map, icon bar and title bar) in UIParent units.
+local function mapStackTop()
+    local header = SlateUIMinimapHeader
+    local top = header and header:GetTop()
+    if top then return top * header:GetEffectiveScale() / UIParent:GetEffectiveScale() end
+    return Minimap:GetHeight() + 4
+end
+
+-- The raised center joins the full-width panel without overlapping its translucent fill.
+local function updateBarPanel()
+    if not barPanel or not SlateUIDB.layout then return end
+    local height = 0
+    for _, bars in ipairs(panelSides) do
+        local top = 0
+        for i, bar in ipairs(bars) do
+            top = top + (i > 1 and 4 or 0) + bar:GetHeight()
+            if bar:IsShown() then
+                height = math.max(height, top * panelScale)
+            end
+        end
+    end
+    local panelHeight = height > 0 and height + 10 or 0
+    if panelHeight == 0 then
+        barPanel:Hide()
+    else
+        barPanel:SetHeight(panelHeight)
+        barPanel:Show()
+    end
+    if mapStackTop() + 4 > panelHeight then
+        mapPanel:ClearAllPoints()
+        mapPanel:SetPoint("TOPLEFT", SlateUIMinimapHeader or Minimap, "TOPLEFT", -4, 4)
+        mapPanel:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 4, panelHeight - 4)
+        mapPanel:Show()
+    else
+        mapPanel:Hide()
+    end
+end
+
+addon.UpdatePanel = updateBarPanel
+
 local function arrangeBars()
     local left, right = sideBars(1), sideBars(5)
     local barWidth = 454
     for _, bars in ipairs({ left, right }) do
         for _, bar in ipairs(bars) do
             if bar ~= StanceBar and bar ~= PetActionBar then barWidth = math.max(barWidth, bar:GetWidth()) end
+            if not watchedBars[bar] and bar.HookScript then
+                watchedBars[bar] = true
+                -- The pet and stance bars come and go without a layout pass.
+                bar:HookScript("OnShow", updateBarPanel)
+                bar:HookScript("OnHide", updateBarPanel)
+            end
         end
     end
 
@@ -255,6 +313,20 @@ local function arrangeBars()
     local scale = math.min(1, math.max(1, (UIParent:GetWidth() - mapSpace) / 2) / barWidth)
     stackBars(left, "LEFT", scale)
     stackBars(right, "RIGHT", scale)
+
+    if not barPanel then
+        barPanel = CreateFrame("Frame", nil, UIParent)
+        barPanel:SetFrameStrata("BACKGROUND")
+        barPanel:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT")
+        barPanel:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT")
+        addSurface(barPanel, nil, "middle", 0.92).ring:Hide()
+        mapPanel = CreateFrame("Frame", nil, UIParent)
+        mapPanel:SetFrameStrata("BACKGROUND")
+        addSurface(mapPanel, nil, "top", 0.92).ring:Hide()
+        paint()
+    end
+    panelSides, panelScale = { left, right }, scale
+    updateBarPanel()
 end
 
 local function restackBars()
@@ -299,8 +371,6 @@ local function applyLayout()
     end
     if not minimapHooked then
         minimapHooked = true
-        -- The title bar closes the top of the outline.
-        flatBorder(Minimap, "accent")[1]:Hide()
         if hooksecurefunc and MinimapCluster.UpdateMinimapConfig then
             hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", squareMinimap)
         end
@@ -341,10 +411,10 @@ local function createSettings()
         "Layout", "standard", function() return SlateUIDB.layout or "off" end, function(value)
             SlateUIDB.layout = value ~= "off" and value
             if SlateUIDB.layout then
-                bottomPanel:Show()
                 applyLayout()
             else
-                bottomPanel:Hide()
+                if barPanel then barPanel:Hide() end
+                if mapPanel then mapPanel:Hide() end
                 pendingLayout = false
                 print("|cff80c9a0SlateUI:|r Layout turned off. /reload to return the frames to Blizzard's positions.")
             end
@@ -473,8 +543,6 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         end
         -- false is an explicit "Off"; true was saved by the earlier checkbox.
         if SlateUIDB.layout ~= false then SlateUIDB.layout = "standard" end
-        bottomPanel = makePanel()
-        if not SlateUIDB.layout then bottomPanel:Hide() end
         addon.ButtonDrawer.Initialize()
         addon.Gossip.Initialize()
         addon.LayerSwap.Initialize()
