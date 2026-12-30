@@ -131,7 +131,7 @@ local function choose(name)
         if font.name == name then SlateUIDB.font, SlateUIDB.fontPath = font.name, font.path end
     end
     Fonts.Apply()
-    print("|cff80c9a0SlateUI:|r Font changed. /reload to update all text; combat numbers and unit names need a relog.")
+    addon.Print("Font changed. /reload to update all text; combat numbers and unit names need a relog.")
 end
 
 function Fonts.Initialize()

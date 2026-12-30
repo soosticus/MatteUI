@@ -54,7 +54,6 @@ function Settings.CreateControlTextContainer()
         GetData = function() return data end,
     }
 end
-print = function() end
 
 local parent = register("GameFontNormal", fontObject("Fonts\\FRIZQT__.TTF", 12))
 local child = register("GameFontChild", fontObject(nil, nil, parent))
@@ -62,7 +61,7 @@ local icons = register("AddonIconFont", fontObject("Interface\\AddOns\\Other\\ic
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 SlateUIDB = {}
 
-local addon = { CreateSlider = function() end }
+local addon = { CreateSlider = function() end, Print = function() end }
 local locale = "enUS"
 function GetLocale() return locale end
 assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", addon)

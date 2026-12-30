@@ -10,7 +10,7 @@ local function sellJunk()
     local count = merchant.GetNumJunkItems()
     if count == 0 then return end
     merchant.SellAllJunkItems()
-    print(("|cff80c9a0SlateUI:|r Sold %d junk item%s."):format(count, count == 1 and "" or "s"))
+    addon.Print(("Sold %d junk item%s."):format(count, count == 1 and "" or "s"))
 end
 
 function junk.RegisterSettings(category)

@@ -23,6 +23,9 @@ local windowHooked = false
 local barsHooked = false
 local unpack = unpack or table.unpack
 
+function addon.Print(message) print("|cff80c9a0SlateUI:|r " .. message) end
+function addon.PrintError(message) print("|cffff8080SlateUI:|r " .. message) end
+
 local function copyColor(color)
     return { color[1], color[2], color[3] }
 end
@@ -573,14 +576,14 @@ end
 local function applyLayout()
     if InCombatLockdown() then
         if not pendingLayout then
-            print("|cff80c9a0SlateUI:|r Layout will apply after combat.")
+            addon.Print("Layout will apply after combat.")
         end
         pendingLayout = true
         return
     end
     pendingLayout = false
     if not Minimap or not MinimapCluster or not MainActionBar then
-        print("|cffff8080SlateUI:|r The Forever minimap or action bars are unavailable; layout was not applied.")
+        addon.PrintError("The Forever minimap or action bars are unavailable; layout was not applied.")
         return
     end
     local screenWidth = UIParent:GetWidth()
@@ -637,7 +640,7 @@ local function applyLayoutMode()
         if barPanel then barPanel:Hide() end
         if mapPanel then mapPanel:Hide() end
         pendingLayout = false
-        print("|cff80c9a0SlateUI:|r Layout turned off. /reload to return the frames to Blizzard's positions.")
+        addon.Print("Layout turned off. /reload to return the frames to Blizzard's positions.")
     end
     addon.EditMode.Refresh()
 end
@@ -656,20 +659,20 @@ local function promptName(label, entries, save)
         callback = function(text)
             local name = text:match("^%s*(.-)%s*$")
             if name == "" or name:find("[%c|]") then
-                print("|cffff8080SlateUI:|r Enter a name without control characters or vertical bars.")
+                addon.PrintError("Enter a name without control characters or vertical bars.")
                 return
             end
             local folded = name:lower()
             for existing in pairs(entries) do
                 if existing:lower() == folded then
-                    print("|cffff8080SlateUI:|r A " .. label .. " with that name already exists.")
+                    addon.PrintError("A " .. label .. " with that name already exists.")
                     return
                 end
             end
             save(name)
         end,
     })
-    if not dialog then print("|cffff8080SlateUI:|r Couldn't open the name dialog.") end
+    if not dialog then addon.PrintError("Couldn't open the name dialog.") end
 end
 
 -- A checkbox for an account-wide SlateUIDB flag that defaults to on; onChange runs after the value is saved.
@@ -696,7 +699,7 @@ local function registerProfileControls(category, categoryLayout, apply)
         Settings.VarType.String, "Layout profile", "Default", function() return SlateUICharacterDB.layout end, function(name)
             local profile = profiles[name]
             if not profile then
-                print("|cffff8080SlateUI:|r This profile no longer exists.")
+                addon.PrintError("This profile no longer exists.")
                 return
             end
             SlateUICharacterDB.layout = name
@@ -780,7 +783,7 @@ local function createSettings()
         "Theme", "1", selectedTheme, function(value)
             local theme = getTheme(value)
             if not theme then
-                print("|cffff8080SlateUI:|r This color theme is unavailable.")
+                addon.PrintError("This color theme is unavailable.")
                 return
             end
             setTheme(value, theme)
@@ -818,7 +821,7 @@ local function createSettings()
     categoryLayout:AddInitializer(CreateSettingsButtonInitializer("Saved theme", "Delete selected theme", function()
         local id = selectedTheme()
         if id:sub(1, #customPrefix) ~= customPrefix then
-            print("|cffff8080SlateUI:|r Select a saved custom theme before deleting it.")
+            addon.PrintError("Select a saved custom theme before deleting it.")
             return
         end
         local name = id:sub(#customPrefix + 1)
@@ -830,7 +833,7 @@ local function createSettings()
                 themeSetting:NotifyUpdate()
             end,
         })
-        if not dialog then print("|cffff8080SlateUI:|r Couldn't open the theme deletion dialog.") end
+        if not dialog then addon.PrintError("Couldn't open the theme deletion dialog.") end
     end, "Remove the selected custom theme from the list without changing colors already applied.", true))
     section("Text")
     addon.Fonts.RegisterSettings(category)
@@ -885,7 +888,7 @@ SlashCmdList.SLATEUI = function(message)
     elseif message == "" then
         Settings.OpenToCategory(settingsCategory:GetID())
     else
-        print("|cff80c9a0SlateUI:|r Use /slate for settings or /slate layout to arrange frames.")
+        addon.Print("Use /slate for settings or /slate layout to arrange frames.")
     end
 end
 

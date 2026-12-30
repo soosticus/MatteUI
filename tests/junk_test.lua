@@ -4,7 +4,6 @@ function CreateFrame()
     return { RegisterEvent = function() end, SetScript = function(_, _, callback) handler = callback end }
 end
 function IsShiftKeyDown() return shift end
-function print(message) printed = message end
 C_MerchantFrame = {
     IsSellAllJunkEnabled = function() return enabled end,
     GetNumJunkItems = function() return junkCount end,
@@ -12,7 +11,7 @@ C_MerchantFrame = {
 }
 
 SlateUIDB = {}
-local addon = {}
+local addon = { Print = function(message) printed = message end }
 assert(loadfile("SlateUI/Junk.lua"))("SlateUI", addon)
 addon.Junk.Initialize()
 assert(SlateUIDB.autoSellJunk == true, "selling junk is on by default")

@@ -504,13 +504,13 @@ end
 local function applyEnabled()
     if InCombatLockdown() then
         deferred = true
-        print("|cff80c9a0SlateUI:|r Minimap button changes will apply after combat.")
+        addon.Print("Minimap button changes will apply after combat.")
         return
     end
     deferred = false
     if SlateUIDB.collectButtons then
         if not Minimap then
-            print("|cffff8080SlateUI:|r Minimap is unavailable; addon buttons cannot be collected.")
+            addon.PrintError("Minimap is unavailable; addon buttons cannot be collected.")
             return
         end
         if not panel then createDrawer() end

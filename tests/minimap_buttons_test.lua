@@ -152,6 +152,7 @@ local surfaceShown = {}
 local divider
 local addon = {
     Surface = surface, Border = surface, CreateSlider = function() end,
+    Print = function() end, PrintError = function() end,
     CreateCheckbox = function(_, variable, key, _, _, onChange)
         settings[variable] = { checkbox = true, SetValue = function(_, value)
             SlateUIDB[key] = value
