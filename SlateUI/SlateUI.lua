@@ -191,7 +191,9 @@ local function skinFrames()
             local button = _G[prefix .. i]
             if button and not skinnedButtons[button] then
                 skinnedButtons[button] = true
-                addSurface(button)
+                -- The fill sits under the icon, so it only shows when the slot is empty.
+                addSurface(button, nil, nil, 0.92)
+                hideArt(button.SlotArt, button.SlotBackground)
                 local icon = button.icon
                 if icon and icon.AddMaskTexture and button.CreateMaskTexture then
                     local mask = button:CreateMaskTexture()

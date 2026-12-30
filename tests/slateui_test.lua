@@ -90,6 +90,7 @@ EditModeManagerFrame.UpdateRightActionBarPositions = function() end
 local forms = 0
 function GetNumShapeshiftForms() return forms end
 ActionButton1 = CreateFrame("Frame")
+ActionButton1.SlotArt, ActionButton1.SlotBackground = CreateFrame("Texture"), CreateFrame("Texture")
 SlashCmdList = {}
 UIPanelWindows = { TestPanel = {} }
 Enum = {
@@ -230,6 +231,8 @@ event("ADDON_LOADED", "Blizzard_Test")
 assert(TestPanel.textureCount == 2 and TestPanel.Bg.alpha == 0 and TestPanel.NineSlice.alpha == 0)
 event("ADDON_LOADED", "Blizzard_Test")
 assert(TestPanel.textureCount == 2, "loading another addon must not duplicate window skins")
+assert(ActionButton1.SlotArt.alpha == 0 and ActionButton1.SlotBackground.alpha == 0
+    and ActionButton1.textureCount == 2, "empty action buttons are a flat fill and border")
 
 MicroMenu = CreateFrame("Frame")
 MicroMenu.BorderArt, MicroMenu.BackgroundArt = CreateFrame("Texture"), CreateFrame("Texture")
