@@ -117,7 +117,7 @@ function CreateSettingsButtonInitializer(name, _, onClick)
     return name
 end
 function StaticPopup_Show(dialog, _, _, data)
-    assert(dialog == "GENERIC_INPUT_BOX")
+    assert(dialog == "GENERIC_INPUT_BOX" or dialog == "GENERIC_CONFIRMATION")
     profileDialog = data
     return {}
 end
@@ -190,6 +190,7 @@ MinimapCluster.IndicatorFrame.MailFrame.MailIcon = CreateFrame("Texture")
 MinimapCluster.IndicatorFrame.MailFrame.MailIcon:SetSize(20, 20)
 MinimapCluster.DielFrame = CreateFrame("Frame")
 MinimapCluster.SetHeaderUnderneath = function() end
+RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.75, b = 1 }, WARRIOR = { r = 0.75, g = 0.5, b = 0.25 } }
 chunk("SlateUI", addon)
 local eventFrame
 for _, object in ipairs(objects) do
@@ -210,7 +211,8 @@ SlateUIDB = {
     accent = { 0.25, 0.30, 0.35 },
 }
 event("ADDON_LOADED", "SlateUI")
-local defaultLayout, defaultColor = SlateUIDB.layoutProfiles.Default, SlateUIDB.colorProfiles.Default
+local defaultLayout = SlateUIDB.layoutProfiles.Default
+local defaultColor = defaultLayout.palette
 local function barBackground(bar)
     for _, object in ipairs(objects) do
         if object.parent == bar then return object end
@@ -220,9 +222,9 @@ assert(defaultColor.accent[1] == 0.25 and defaultLayout.layout == "standard" and
     "legacy layout and custom colors become the default profiles")
 assert(not MainActionBar.point, "frames move once the player enters the world")
 assert(table.concat(panel, " "):gsub("BAR_SLOT%d ", "") == table.concat({
-    "[Profiles] LAYOUT_PROFILE [New layout profile] COLOR_PROFILE [New color profile]",
+    "[Profiles] LAYOUT_PROFILE [New layout profile]",
     "[Layout] LAYOUT MINIMAP_SIZE",
-    "[Colors] THEME BACKGROUND BORDER ACCENT",
+    "[Colors] MATCH_PROFILE_THEME THEME BACKGROUND BORDER ACCENT [Custom theme] [Saved theme]",
     "[Text] FONT FONT_SCALE",
     "[Action bar rows]",
     "[Minimap buttons and title bar] COLLECT_BUTTONS DRAWER_DELAY",
@@ -237,18 +239,24 @@ setting("LAYOUT"):SetValue("off")
 assert(defaultLayout.layout == false and not parented[setting("MINIMAP_SIZE")](),
     "turning the layout off disables its settings")
 assert(setting("COLLECT_BUTTONS").control == "checkbox" and not setting("COLLECT_BUTTONS"):GetValue())
-assert(#setting("THEME").options() == 3)
+local function hasTheme(id)
+    for _, option in ipairs(setting("THEME").options()) do
+        if option.value == id then return true end
+    end
+    return false
+end
+assert(hasTheme("1") and hasTheme("2") and hasTheme("3") and hasTheme("class:MAGE") and hasTheme("class:WARRIOR"))
 assert(setting("MINIMAP_SIZE").options.min == 120 and setting("MINIMAP_SIZE").options.max == 360)
 setting("MINIMAP_SIZE"):SetValue(240)
 assert(defaultLayout.minimapSize == 240 and not Minimap.point, "disabled layout must not move the minimap")
 setting("MINIMAP_SIZE"):SetValue(200)
-setting("THEME"):SetValue(2)
-assert(defaultColor.theme == 2 and defaultColor.background[1] == 0.08)
+setting("THEME"):SetValue("2")
+assert(defaultColor.theme == "2" and defaultColor.background[1] == 0.08)
 assert(setting("BACKGROUND").notified == 1 and setting("BORDER").notified == 1
     and setting("ACCENT").notified == 1, "theme selection must refresh all swatches")
 setting("BACKGROUND"):SetValue("ff334d66")
 assert(math.abs(defaultColor.background[1] - 0.2) < 0.001)
-setting("THEME"):SetValue(1)
+setting("THEME"):SetValue("1")
 assert(defaultColor.background[1] == 0.035)
 
 TestPanel = CreateFrame("Frame")
@@ -463,50 +471,63 @@ defaultLayout.barSlots = { 1, 1 }
 event("ADDON_LOADED", "SlateUI")
 assert(slots() == "1,2,9,0,3,4,5,0", "invalid saved order falls back to the default")
 
-local function copyProfile(kind, name)
-    profileButtons["New " .. kind .. " profile"]()
+local function nameEntry(button, name)
+    profileButtons[button]()
     profileDialog.callback(name)
 end
-copyProfile("layout", " Shared ")
-copyProfile("color", "Night")
+nameEntry("New layout profile", " Shared ")
 local firstCharacter = SlateUICharacterDB
-assert(firstCharacter.layout == "Shared" and firstCharacter.color == "Night")
-assert(#setting("LAYOUT_PROFILE").options() == 2 and #setting("COLOR_PROFILE").options() == 2,
-    "new profiles are selected and available in their dropdowns")
+assert(firstCharacter.layout == "Shared" and #setting("LAYOUT_PROFILE").options() == 2)
 assert(setting("BORDER"):GetValue() == "ff334d66" and setting("MINIMAP_SIZE"):GetValue() == 360,
-    "copies start with the source profile's custom settings")
+    "copies start with the source profile's layout and colors")
 setting("MINIMAP_SIZE"):SetValue(160)
 setting("BAR_SLOT1"):SetValue(2)
 setting("LAYOUT"):SetValue("standard")
-setting("THEME"):SetValue(3)
+setting("THEME"):SetValue("class:MAGE")
+assert(setting("ACCENT"):GetValue() == "ff40bfff", "class themes use Blizzard's class colors")
+setting("MATCH_PROFILE_THEME"):SetValue(false)
 setting("BACKGROUND"):SetValue("ff334d66")
+nameEntry("Custom theme", " Night ")
+assert(hasTheme("custom:Night") and setting("THEME"):GetValue() == "custom:Night")
 local beforeColorSwitch = layouts
-setting("COLOR_PROFILE"):SetValue("Default")
-assert(layouts == beforeColorSwitch and firstCharacter.layout == "Shared" and setting("BACKGROUND"):GetValue() == "ff091a14",
-    "switching palettes repaints without changing the layout selection")
-setting("COLOR_PROFILE"):SetValue("Night")
+setting("MATCH_PROFILE_THEME"):SetValue(true)
+assert(layouts == beforeColorSwitch and setting("THEME"):GetValue() == "class:MAGE",
+    "matching restores the shared theme without reapplying the layout")
+setting("MATCH_PROFILE_THEME"):SetValue(false)
 assert(setting("BACKGROUND"):GetValue() == "ff334d66"
     and math.abs(panelFrame.textures[1].color[1] - 0.2) < 0.001)
-copyProfile("color", " night ")
-assert(#setting("COLOR_PROFILE").options() == 2 and setting("THEME"):GetValue() == 3,
-    "duplicate names do not overwrite a saved profile")
+setting("THEME"):SetValue("2")
+nameEntry("Custom theme", " night ")
+setting("THEME"):SetValue("custom:Night")
+assert(setting("BACKGROUND"):GetValue() == "ff334d66", "duplicate names do not overwrite reusable themes")
+profileButtons["Saved theme"]()
+assert(hasTheme("custom:Night"), "deletion waits for confirmation")
+profileDialog.callback()
+assert(not hasTheme("custom:Night") and setting("THEME"):GetValue() == "modified"
+    and setting("BACKGROUND"):GetValue() == "ff334d66", "deleting a preset keeps applied colors")
 
 setting("LAYOUT_PROFILE"):SetValue("Default")
 assert(setting("MINIMAP_SIZE"):GetValue() == 360 and slots() == "1,2,9,0,3,4,5,0"
-    and not panelFrame.shown and firstCharacter.color == "Night",
-    "layout edits are isolated from the copied profile, and switching to Off hides the panel")
+    and not panelFrame.shown and setting("BACKGROUND"):GetValue() == "ff334d66",
+    "switching profiles while unmatched leaves the character palette alone")
 setting("LAYOUT_PROFILE"):SetValue("Shared")
 assert(Minimap.width == 160 and slots() == "2,1,9,0,3,4,5,0")
 
-SlateUICharacterDB = { layout = "Shared", color = "Default" }
+SlateUICharacterDB = { layout = "Shared" }
 event("ADDON_LOADED", "SlateUI")
 assert(setting("LAYOUT_PROFILE"):GetValue() == "Shared" and setting("MINIMAP_SIZE"):GetValue() == 160
-    and setting("COLOR_PROFILE"):GetValue() == "Default" and setting("THEME"):GetValue() == 1
-    and firstCharacter.color == "Night",
+    and setting("MATCH_PROFILE_THEME"):GetValue() and setting("THEME"):GetValue() == "class:MAGE",
     "two characters share a layout while retaining independent color selections")
 setting("MINIMAP_SIZE"):SetValue(170)
 SlateUICharacterDB = firstCharacter
 event("ADDON_LOADED", "SlateUI")
 assert(setting("MINIMAP_SIZE"):GetValue() == 170 and setting("BACKGROUND"):GetValue() == "ff334d66",
     "the first character gets the shared layout edit but keeps its own colors after reload")
+
+SlateUIDB.customThemes = nil
+SlateUIDB.colorProfiles = { Legacy = { theme = 3, background = { 0.5, 0.5, 0.5 } } }
+SlateUICharacterDB = { color = "Legacy" }
+event("ADDON_LOADED", "SlateUI")
+assert(not setting("MATCH_PROFILE_THEME"):GetValue() and setting("THEME"):GetValue() == "custom:Legacy"
+    and setting("BACKGROUND"):GetValue() == "ff808080", "old named color profiles become presets and retain character colors")
 print("SlateUI mocked behavior checks passed")

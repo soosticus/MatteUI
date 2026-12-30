@@ -27,12 +27,44 @@ local function copyColor(color)
     return { color[1], color[2], color[3] }
 end
 
-local function setTheme(index)
-    local theme = themes[index]
-    colorProfile.theme = index
+local classThemes = {}
+for token, color in pairs(RAID_CLASS_COLORS or {}) do
+    local r, g, b = color.r, color.g, color.b
+    classThemes["class:" .. token] = {
+        name = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token] or token,
+        background = { r * 0.14, g * 0.14, b * 0.14 },
+        border = { r * 0.55, g * 0.55, b * 0.55 },
+        accent = { r, g, b },
+    }
+end
+
+local customPrefix = "custom:"
+local function getTheme(id)
+    if type(id) ~= "string" then return end
+    if id:sub(1, #customPrefix) == customPrefix then
+        return SlateUIDB.customThemes[id:sub(#customPrefix + 1)]
+    end
+    return themes[tonumber(id)] or classThemes[id]
+end
+
+local function setTheme(id, theme)
+    colorProfile.theme = id
     colorProfile.background = copyColor(theme.background)
     colorProfile.border = copyColor(theme.border)
     colorProfile.accent = copyColor(theme.accent)
+end
+
+local function selectedTheme()
+    local theme = getTheme(colorProfile.theme)
+    if theme then
+        for _, key in ipairs({ "background", "border", "accent" }) do
+            for i = 1, 3 do
+                if theme[key][i] ~= colorProfile[key][i] then return "modified" end
+            end
+        end
+        return colorProfile.theme
+    end
+    return "modified"
 end
 
 function addon.IsLayoutEnabled()
@@ -298,17 +330,6 @@ local function validSlots(slots)
     return true
 end
 
-local function copyLayout(source)
-    local size = source.minimapSize
-    if type(size) ~= "number" or size ~= size then size = 200 end
-    return {
-        -- false is an explicit "Off"; true was saved by the earlier checkbox.
-        layout = source.layout ~= false and "standard",
-        minimapSize = math.max(120, math.min(360, size)),
-        barSlots = { unpack(validSlots(source.barSlots) and source.barSlots or defaultSlots, 1, #defaultSlots) },
-    }
-end
-
 local function validColor(color)
     if type(color) ~= "table" then return false end
     for channel = 1, 3 do
@@ -319,40 +340,78 @@ local function validColor(color)
 end
 
 local function copyPalette(source)
-    local index = source.theme
-    if not themes[index] then index = 1 end
-    local theme = themes[index]
+    local id = type(source.theme) == "number" and tostring(source.theme) or source.theme
+    local theme = getTheme(id) or themes[1]
     return {
-        theme = index,
+        theme = type(id) == "string" and id or "1",
         background = copyColor(validColor(source.background) and source.background or theme.background),
         border = copyColor(validColor(source.border) and source.border or theme.border),
         accent = copyColor(validColor(source.accent) and source.accent or theme.accent),
     }
 end
 
-local function loadProfiles(kind, copy)
-    local key = kind .. "Profiles"
-    local profiles = SlateUIDB[key]
-    if type(profiles) ~= "table" then profiles = {} end
-    for name, profile in pairs(profiles) do
-        if type(name) == "string" and name ~= "" and type(profile) == "table" then
-            profiles[name] = copy(profile)
-        else
-            profiles[name] = nil
-        end
+local function copyLayout(source, defaultPalette)
+    local size = source.minimapSize
+    if type(size) ~= "number" or size ~= size then size = 200 end
+    return {
+        -- false is an explicit "Off"; true was saved by the earlier checkbox.
+        layout = source.layout ~= false and "standard",
+        minimapSize = math.max(120, math.min(360, size)),
+        barSlots = { unpack(validSlots(source.barSlots) and source.barSlots or defaultSlots, 1, #defaultSlots) },
+        palette = copyPalette(type(source.palette) == "table" and source.palette or defaultPalette or themes[1]),
+    }
+end
+
+local function updateActivePalette()
+    if SlateUICharacterDB.matchProfileTheme then
+        colorProfile = layoutProfile.palette
+    else
+        if not SlateUICharacterDB.palette then SlateUICharacterDB.palette = copyPalette(layoutProfile.palette) end
+        colorProfile = SlateUICharacterDB.palette
     end
-    if not profiles.Default then profiles.Default = copy(SlateUIDB) end
-    SlateUIDB[key] = profiles
-    local name = SlateUICharacterDB[kind]
-    if type(name) ~= "string" or not profiles[name] then name = "Default" end
-    SlateUICharacterDB[kind] = name
-    return profiles[name]
 end
 
 local function initializeProfiles()
     SlateUICharacterDB = type(SlateUICharacterDB) == "table" and SlateUICharacterDB or {}
-    layoutProfile = loadProfiles("layout", copyLayout)
-    colorProfile = loadProfiles("color", copyPalette)
+    local legacy = type(SlateUIDB.colorProfiles) == "table" and SlateUIDB.colorProfiles or {}
+    if type(SlateUIDB.customThemes) ~= "table" then
+        SlateUIDB.customThemes = {}
+        for name, palette in pairs(legacy) do
+            if type(name) == "string" and name ~= "Default" and type(palette) == "table" then
+                SlateUIDB.customThemes[name] = copyPalette(palette)
+            end
+        end
+    end
+    local defaultPalette = type(legacy.Default) == "table" and legacy.Default or SlateUIDB
+    local profiles = SlateUIDB.layoutProfiles
+    if type(profiles) ~= "table" then profiles = {} end
+    for name, profile in pairs(profiles) do
+        if type(name) == "string" and name ~= "" and type(profile) == "table" then
+            profiles[name] = copyLayout(profile, defaultPalette)
+        else
+            profiles[name] = nil
+        end
+    end
+    if not profiles.Default then profiles.Default = copyLayout(SlateUIDB, defaultPalette) end
+    SlateUIDB.layoutProfiles = profiles
+    local name = SlateUICharacterDB.layout
+    if type(name) ~= "string" or not profiles[name] then name = "Default" end
+    SlateUICharacterDB.layout = name
+    layoutProfile = profiles[name]
+    local legacyName = SlateUICharacterDB.color
+    if SlateUICharacterDB.matchProfileTheme == nil then
+        local override = legacyName ~= "Default" and legacy[legacyName]
+        SlateUICharacterDB.matchProfileTheme = type(override) ~= "table"
+        if type(override) == "table" then
+            SlateUICharacterDB.palette = copyPalette(override)
+            SlateUICharacterDB.palette.theme = customPrefix .. legacyName
+        end
+    end
+    -- Other characters still need the old account palettes until they next log in.
+    SlateUICharacterDB.color = nil
+    local personal = SlateUICharacterDB.palette
+    SlateUICharacterDB.palette = type(personal) == "table" and copyPalette(personal) or nil
+    updateActivePalette()
     SlateUIDB.layout, SlateUIDB.minimapSize, SlateUIDB.barSlots = nil, nil, nil
     SlateUIDB.theme, SlateUIDB.background, SlateUIDB.border, SlateUIDB.accent = nil, nil, nil, nil
 end
@@ -537,56 +596,64 @@ local function applyLayoutMode()
     end
 end
 
-local function registerProfileControls(category, categoryLayout, kind, label, copy, apply)
-    local profiles = SlateUIDB[kind .. "Profiles"]
-    local setting = Settings.RegisterProxySetting(category, "SLATEUI_" .. kind:upper() .. "_PROFILE",
-        Settings.VarType.String, label, "Default", function() return SlateUICharacterDB[kind] end, function(name)
+local function sortedKeys(entries)
+    local names = {}
+    for name in pairs(entries) do names[#names + 1] = name end
+    table.sort(names)
+    return names
+end
+
+local function promptName(label, entries, save)
+    local dialog = StaticPopup_Show("GENERIC_INPUT_BOX", nil, nil, {
+        text = "Name the new " .. label .. ":",
+        maxLetters = 32,
+        callback = function(text)
+            local name = text:match("^%s*(.-)%s*$")
+            if name == "" or name:find("[%c|]") then
+                print("|cffff8080SlateUI:|r Enter a name without control characters or vertical bars.")
+                return
+            end
+            local folded = name:lower()
+            for existing in pairs(entries) do
+                if existing:lower() == folded then
+                    print("|cffff8080SlateUI:|r A " .. label .. " with that name already exists.")
+                    return
+                end
+            end
+            save(name)
+        end,
+    })
+    if not dialog then print("|cffff8080SlateUI:|r Couldn't open the name dialog.") end
+end
+
+local function registerProfileControls(category, categoryLayout, apply)
+    local profiles = SlateUIDB.layoutProfiles
+    local setting = Settings.RegisterProxySetting(category, "SLATEUI_LAYOUT_PROFILE",
+        Settings.VarType.String, "Layout profile", "Default", function() return SlateUICharacterDB.layout end, function(name)
             local profile = profiles[name]
             if not profile then
                 print("|cffff8080SlateUI:|r This profile no longer exists.")
                 return
             end
-            SlateUICharacterDB[kind] = name
+            SlateUICharacterDB.layout = name
             apply(profile)
         end)
     local tooltip = "Selected for this character. Edits also affect characters using the same profile."
-    if kind == "layout" then
-        tooltip = tooltip .. " If a bar isn't assigned in the new profile, /reload to return it to its Blizzard position."
-    end
+        .. " If a bar isn't assigned in the new profile, /reload to return it to its Blizzard position."
     Settings.CreateDropdown(category, setting, function()
-        local names = {}
-        for name in pairs(profiles) do names[#names + 1] = name end
-        table.sort(names)
         local choices = Settings.CreateControlTextContainer()
-        for _, name in ipairs(names) do choices:Add(name, name) end
+        for _, name in ipairs(sortedKeys(profiles)) do choices:Add(name, name) end
         return choices:GetData()
     end, tooltip)
 
     local function createProfile()
-        local dialog = StaticPopup_Show("GENERIC_INPUT_BOX", nil, nil, {
-            text = "Name the new " .. kind .. " profile:",
-            maxLetters = 32,
-            callback = function(text)
-                local name = text:match("^%s*(.-)%s*$")
-                if name == "" or name:find("[%c|]") then
-                    print("|cffff8080SlateUI:|r Enter a profile name without control characters or vertical bars.")
-                    return
-                end
-                local folded = name:lower()
-                for existing in pairs(profiles) do
-                    if existing:lower() == folded then
-                        print("|cffff8080SlateUI:|r A " .. kind .. " profile with that name already exists.")
-                        return
-                    end
-                end
-                profiles[name] = copy(profiles[SlateUICharacterDB[kind]])
-                setting:SetValue(name)
-            end,
-        })
-        if not dialog then print("|cffff8080SlateUI:|r Couldn't open the profile name dialog.") end
+        promptName("layout profile", profiles, function(name)
+            profiles[name] = copyLayout(layoutProfile)
+            setting:SetValue(name)
+        end)
     end
-    categoryLayout:AddInitializer(CreateSettingsButtonInitializer("New " .. kind .. " profile", "Copy current",
-        createProfile, "Create and select a named copy of this character's " .. kind .. " profile.", true))
+    categoryLayout:AddInitializer(CreateSettingsButtonInitializer("New layout profile", "Copy current",
+        createProfile, "Create and select a named copy of this layout profile, including its palette.", true))
 end
 
 local function createSettings()
@@ -596,20 +663,21 @@ local function createSettings()
     local function section(name)
         categoryLayout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
     end
+    local function refreshColors()
+        paint()
+        themeSetting:NotifyUpdate()
+        for _, setting in ipairs(colorSettings) do setting:NotifyUpdate() end
+    end
 
     section("Profiles")
-    registerProfileControls(category, categoryLayout, "layout", "Layout profile", copyLayout, function(profile)
+    registerProfileControls(category, categoryLayout, function(profile)
         layoutProfile = profile
+        updateActivePalette()
         applyLayoutMode()
         layoutSetting:NotifyUpdate()
         sizeSetting:NotifyUpdate()
         for _, setting in ipairs(slotSettings) do setting:NotifyUpdate() end
-    end)
-    registerProfileControls(category, categoryLayout, "color", "Color profile", copyPalette, function(profile)
-        colorProfile = profile
-        paint()
-        themeSetting:NotifyUpdate()
-        for _, setting in ipairs(colorSettings) do setting:NotifyUpdate() end
+        refreshColors()
     end)
 
     section("Layout")
@@ -639,17 +707,34 @@ local function createSettings()
         "Size in UI units. Changes made in combat apply afterwards."):SetParentInitializer(layoutControl, addon.IsLayoutEnabled)
 
     section("Colors")
-    themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.Number,
-        "Theme", 1, function() return colorProfile.theme end, function(value)
-            setTheme(value)
+    local matchSetting = Settings.RegisterProxySetting(category, "SLATEUI_MATCH_PROFILE_THEME", Settings.VarType.Boolean,
+        "Match profile theme", true, function() return SlateUICharacterDB.matchProfileTheme end, function(value)
+            SlateUICharacterDB.matchProfileTheme = value
+            updateActivePalette()
+            refreshColors()
+        end)
+    Settings.CreateCheckbox(category, matchSetting,
+        "Use and edit the layout profile's colors. Turn off to use and edit colors just for this character.")
+    themeSetting = Settings.RegisterProxySetting(category, "SLATEUI_THEME", Settings.VarType.String,
+        "Theme", "1", selectedTheme, function(value)
+            local theme = getTheme(value)
+            if not theme then
+                print("|cffff8080SlateUI:|r This color theme is unavailable.")
+                return
+            end
+            setTheme(value, theme)
             paint()
             for _, setting in ipairs(colorSettings) do setting:NotifyUpdate() end
         end)
-    Settings.CreateDropdown(category, themeSetting, function()
+    local themeControl = Settings.CreateDropdown(category, themeSetting, function()
         local choices = Settings.CreateControlTextContainer()
-        for i, theme in ipairs(themes) do choices:Add(i, theme.name) end
+        if selectedTheme() == "modified" then choices:Add("modified", "Unsaved colors") end
+        for i, theme in ipairs(themes) do choices:Add(tostring(i), theme.name) end
+        for _, id in ipairs(sortedKeys(classThemes)) do choices:Add(id, classThemes[id].name) end
+        for _, name in ipairs(sortedKeys(SlateUIDB.customThemes)) do choices:Add(customPrefix .. name, name .. " (Custom)") end
         return choices:GetData()
-    end, "Selecting a theme replaces the custom colors.")
+    end, "Selecting a theme replaces the current colors with that theme.")
+    themeControl.reinitializeOnValueChanged = true
 
     for _, entry in ipairs({ { "background", "Background color" }, { "border", "Border color" }, { "accent", "Accent color" } }) do
         local key, label = entry[1], entry[2]
@@ -658,10 +743,34 @@ local function createSettings()
                 local r, g, b = CreateColorFromHexString(value):GetRGB()
                 colorProfile[key] = { r, g, b }
                 paint()
+                themeSetting:NotifyUpdate()
             end)
         colorSettings[#colorSettings + 1] = setting
         Settings.CreateColorSwatch(category, setting)
     end
+    categoryLayout:AddInitializer(CreateSettingsButtonInitializer("Custom theme", "Save current colors", function()
+        promptName("color theme", SlateUIDB.customThemes, function(name)
+            SlateUIDB.customThemes[name] = copyPalette(colorProfile)
+            themeSetting:SetValue(customPrefix .. name)
+        end)
+    end, "Save these colors as an account-wide theme that any character or profile can select.", true))
+    categoryLayout:AddInitializer(CreateSettingsButtonInitializer("Saved theme", "Delete selected theme", function()
+        local id = selectedTheme()
+        if id:sub(1, #customPrefix) ~= customPrefix then
+            print("|cffff8080SlateUI:|r Select a saved custom theme before deleting it.")
+            return
+        end
+        local name = id:sub(#customPrefix + 1)
+        local dialog = StaticPopup_Show("GENERIC_CONFIRMATION", nil, nil, {
+            text = "Delete the custom theme \"%s\"? Current colors will stay the same.",
+            text_arg1 = name,
+            callback = function()
+                SlateUIDB.customThemes[name] = nil
+                themeSetting:NotifyUpdate()
+            end,
+        })
+        if not dialog then print("|cffff8080SlateUI:|r Couldn't open the theme deletion dialog.") end
+    end, "Remove the selected custom theme from the list without changing colors already applied.", true))
     section("Text")
     addon.Fonts.RegisterSettings(category)
 
