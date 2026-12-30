@@ -40,7 +40,7 @@ end
 function methods:CreateFontString() return self:CreateTexture() end
 for _, name in ipairs({
     "SetAllPoints", "SetWidth", "SetFrameStrata", "EnableMouse",
-    "SetMovable", "RegisterForDrag", "SetTextColor", "SetJustifyH",
+    "SetMovable", "RegisterForDrag", "RegisterForClicks", "SetTextColor", "SetJustifyH",
     "StartMoving", "StopMovingOrSizing", "SetWordWrap", "SetTexture",
 }) do methods[name] = function() end end
 function methods:HookScript(name, callback) self.hooks[name] = callback end
@@ -339,6 +339,19 @@ assert(mail.MailIcon.width == 16 and mail.MailIcon.height == 16 and mail.MailIco
 mail:Hide()
 mail.hooks.OnHide()
 assert(zone.point[4] == -74 and clock.scale == 1.20)
+LayerSwapMini, LayerSwapMiniLogo = CreateFrame("Frame"), CreateFrame("Button")
+LayerSwapMini.text, LayerSwapMini.status = {}, {}
+SlateUIDB.layerSwap = true
+addon.MinimapHeader.Refresh()
+local swap = objects[#objects]
+local tracking = MinimapCluster.Tracking
+assert(swap.parent == header and swap.point[4] == tracking.point[4] + tracking.width
+    and zone.points.LEFT[4] > swap.point[4] + swap.width and zone.points.RIGHT[4] == -74,
+    "LayerSwap sits between tracking and the zone name without shifting the zone's right edge")
+SlateUIDB.layerSwap = false
+addon.MinimapHeader.Refresh()
+assert(not swap.shown and zone.points.LEFT[4] == tracking.point[4] + tracking.width,
+    "disabling LayerSwap leaves no gap before the zone name")
 GameTimeFrame.point = nil
 MinimapCluster.hooks.SetHeaderUnderneath()
 assert(GameTimeFrame.point[2] == header, "Edit Mode must not pull pieces out of the bar")

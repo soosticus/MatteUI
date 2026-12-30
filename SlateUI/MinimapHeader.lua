@@ -58,8 +58,6 @@ local function arrange()
             mail:HookScript("OnHide", header.Refresh)
         end
     end
-    right = right + addon.LayerSwap.Arrange(bar, right)
-
     local left = 3
     local tracking = cluster.Tracking
     if tracking then
@@ -69,6 +67,7 @@ local function arrange()
         raise(tracking)
         left = left + 20
     end
+    left = left + addon.LayerSwap.Arrange(bar, left)
 
     local zone = cluster.ZoneTextButton
     if zone then

@@ -116,8 +116,8 @@ local function available()
     return SlateUIDB.layerSwap and source() ~= nil
 end
 
--- Places the button from the right of the title bar and returns the width it takes up.
-function integration.Arrange(parent, right)
+-- Places the button from the left of the title bar and returns the width it takes up.
+function integration.Arrange(parent, left)
     local mini, logo = source()
     if not available() then
         if button then button:Hide() end
@@ -126,7 +126,7 @@ function integration.Arrange(parent, right)
     end
     if not button then createButton(parent) end
     button:ClearAllPoints()
-    button:SetPoint("RIGHT", parent, "RIGHT", -right, 0)
+    button:SetPoint("LEFT", parent, "LEFT", left, 0)
     button:Show()
     setFloatingHidden(mini, logo, true)
     update()

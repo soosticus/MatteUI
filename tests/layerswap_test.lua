@@ -31,7 +31,7 @@ unpack = unpack or table.unpack
 local addon = {}
 local parent = new()
 local width = 0
-addon.MinimapHeader = { Refresh = function() width = addon.LayerSwap.Arrange(parent, 66) end }
+addon.MinimapHeader = { Refresh = function() width = addon.LayerSwap.Arrange(parent, 23) end }
 assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
 
 SlateUIDB = {}
@@ -61,7 +61,8 @@ LayerSwapMini.text:SetText("Layer B")
 LayerSwapMini.state = "on"
 tick()
 local button = buttons[1]
-assert(width == 22 and #buttons == 1 and button.point[4] == -66)
+assert(width == 22 and #buttons == 1 and button.point[1] == "LEFT" and button.point[2] == parent
+    and button.point[3] == "LEFT" and button.point[4] == 23)
 assert(button.icon.texture:find("Refresh") and button.icon.color[1] == 0.9)
 assert(LayerSwapMini.shown and LayerSwapMini.alpha == 0 and not LayerSwapMini.mouse and not LayerSwapMiniLogo.mouse)
 
