@@ -4,7 +4,7 @@ local header = {}
 addon.MinimapHeader = header
 
 local height = 26
-local clockScale, mailIconScale = 1.20, 0.80
+local clockScale, mailIconScale = 1.20, 0.70
 local bar, mailHooked, resizedMailIcon
 local hooked = false
 

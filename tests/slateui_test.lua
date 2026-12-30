@@ -334,7 +334,7 @@ assert(clock.point[2] == header and clock.scale == 1.20 and math.abs(clock.point
 mail:Show()
 mail.hooks.OnShow()
 assert(zone.point[4] == -96, "the zone name makes room for new mail")
-assert(mail.MailIcon.width == 16 and mail.MailIcon.height == 16 and mail.MailIcon.point[2] == mail,
+assert(mail.MailIcon.width == 14 and mail.MailIcon.height == 14 and mail.MailIcon.point[2] == mail,
     "the mail artwork shrinks once and stays centered after refresh")
 mail:Hide()
 mail.hooks.OnHide()
