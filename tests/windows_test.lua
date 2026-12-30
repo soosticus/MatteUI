@@ -14,6 +14,7 @@ local function texture(atlas)
     local t = { atlas = atlas, alpha = 1, shown = true }
     function t:GetObjectType() return "Texture" end
     function t:GetAtlas() return self.atlas end
+    function t:GetTextureFilePath() return self.path end
     function t:SetAtlas(name) self.atlas, self.color, self.file = name, nil, nil end
     function t:SetAlpha(a) self.alpha = a end
     function t:SetColorTexture(r, g, b, a) self.atlas, self.color = nil, { r, g, b, a } end
@@ -94,6 +95,8 @@ assert(W.Classify("common-sidetab-selected")[2] == "ring")
 assert(W.Classify("_uiframe-activetab-center")[2] == "hide")
 assert(W.Classify("uiframe-tab-left")[2] == "hide")
 assert(W.Classify("!minimal-scrollbar-track-middle")[2] == "fill")
+assert(W.Classify("common-icon-zoomin")[2] == "tint", "model control icons")
+assert(W.Classify("common-button-square-gray-up")[2] == "rfill", "model control buttons")
 assert(W.Classify("Interface-Icon") == nil and W.Classify(nil) == nil)
 
 local bg, title, icon = texture("UI-Character-Info-Stat-BG"), texture("UI-Character-Info-Title"), texture()
@@ -146,7 +149,21 @@ tab.Left, tab.LeftActive, tab.MiddleActive = tabLeft, tabActive, texture()
 tabActive.shown = false
 window.children[#window.children + 1] = tab
 
+local strip, rock = texture(), texture()
+strip.path, rock.path = "Interface\\FrameGeneral\\UI-Background-Rock", "Interface\\FrameGeneral\\UI-Background-Rock"
+local stripHost = frame({ strip })
+stripHost.TopBackgroundStrip = strip
+local toggleArt, togglePushed = texture(), texture()
+local toggle = frame()
+function toggle:GetNormalTexture() return toggleArt end
+function toggle:GetPushedTexture() return togglePushed end
+window.RightPaneToggleButton = toggle
+window.children[#window.children + 1] = stripHost
+window.children[#window.children + 1] = frame({ rock })
 W.Skin(window)
+assert(strip.color and strip.color[1] == 0.9 and strip.color[4] == 0.12, "level strip becomes a flat accent band")
+assert(rock.alpha == 0, "rock file textures are hidden")
+assert(toggleArt.desaturated and toggleArt.vertex[1] == 0.9 and togglePushed.desaturated, "pane toggle is tinted")
 assert(bg.alpha == 0, "chrome is hidden")
 assert(title.color and title.color[1] == 0.9 and title.color[4] == 0.22, "headers become flat accent")
 assert(selected.file == "media\\ring" and selected.vertex[1] == 0.9, "selected tabs become an accent ring")
@@ -209,6 +226,7 @@ W.Paint()
 assert(selected.vertex[1] == 0.3, "theme changes repaint")
 assert(tabSurface.ring.vertex[1] == 0.3, "selected tabs repaint")
 assert(fill.color[1] == 0.3 and header.vertex[1] == 0.3, "bars and headers repaint")
+assert(strip.color[1] == 0.3 and toggleArt.vertex[1] == 0.3, "level strip and toggle repaint")
 assert(bar.last.vertex[1] == 0.5, "bar tracks repaint")
 assert(line.color[1] == 0.5 and insideBorder.vertex[1] == 0.5, "outlines and lines repaint")
 divider:SetAtlas("SomeIcon")

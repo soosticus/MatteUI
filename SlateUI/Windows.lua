@@ -60,6 +60,9 @@ local rules = {
     { "^common%-stat%-bar%-white", "bar", "white" },
     { "^common%-stat%-bar%-green", "bar", "green" },
     { "^common%-stat%-bar%-red", "bar", "red" },
+    { "^common%-button%-square%-gray%-down", "rfill", "accent", 0.35 },
+    { "^common%-button%-square%-gray", "rfill", "border", 0.35, 0.2 },
+    { "^common%-icon%-", "tint", "accent" },
     { "^common%-insideframe", "ring", "border" },
     { "^common%-framedivider", "vline", "border" },
     { "^_?ui%-frame%-innertoptile", "hline", "border" },
@@ -68,6 +71,28 @@ local rules = {
     { "^minimal%-scrollbar%-.*thumb", "fill", "border", 0.9 },
     { "^!?minimal%-scrollbar%-track", "fill", "background", 0.6 },
 }
+
+-- Textures loaded from files, matched by path when the client reports one.
+local fileRules = {
+    { "ui%-background%-rock", "hide" },
+    { "ui%-background%-marble", "hide" },
+    { "ui%-spellbookicon%-.*page%-", "tint", "accent" },
+}
+
+local function classifyFile(path)
+    if type(path) ~= "string" then return nil end
+    path = path:lower()
+    for _, rule in ipairs(fileRules) do
+        if path:find(rule[1]) then return rule end
+    end
+end
+
+-- Keyed pieces whose art is a file texture the path match may not see.
+local keyedRules = {
+    TopBackgroundStrip = { "TopBackgroundStrip", "fill", "accent", 0.12 },
+}
+local keyedTints = { "RightPaneToggleButton" }
+local tintRule = { "keyed", "tint", "accent" }
 
 local function classify(atlas)
     if not atlas then return nil end
@@ -156,6 +181,11 @@ end
 
 local function styleTexture(texture)
     local rule = classify(texture.GetAtlas and texture:GetAtlas())
+    if not rule and not styled[texture] and texture.GetTextureFilePath then
+        local fileRule = classifyFile(texture:GetTextureFilePath())
+        if fileRule then apply(texture, fileRule) end
+        return
+    end
     if not rule then return end
     apply(texture, rule)
     -- Blizzard swaps atlases for states (selected tabs, hover); restyle each time.
@@ -284,6 +314,18 @@ local function hideKeyed(frame, depth)
         if depth > 0 and frame.CreateTexture and not insets[frame] then
             insets[frame] = true
             addon.Border(frame)
+        end
+    end
+    for key, rule in pairs(keyedRules) do
+        local texture = frame[key]
+        if texture and texture.SetColorTexture and styled[texture] ~= rule then apply(texture, rule) end
+    end
+    for _, key in ipairs(keyedTints) do
+        local button = frame[key]
+        if button and button.GetNormalTexture then
+            for _, texture in ipairs({ button:GetNormalTexture(), button:GetPushedTexture() }) do
+                if styled[texture] ~= tintRule then apply(texture, tintRule) end
+            end
         end
     end
     if frame.Bg and frame.Bg.SetAlpha then frame.Bg:SetAlpha(0) end
