@@ -83,6 +83,7 @@ local function paint()
     for _, divider in ipairs(dividers) do
         divider:SetColorTexture(border[1], border[2], border[3], 0.65)
     end
+    addon.CastBar.Paint()
 end
 
 local function roundedTexture(parent, layer, sublevel)
@@ -113,6 +114,7 @@ addon.Surface = function(parent, opacity, colorKey, shape) return addSurface(par
 addon.Border = addSurface
 addon.Paint = paint
 function addon.GetAccentColor() return unpack(colorProfile.accent) end
+function addon.GetPaletteColor(key) return unpack(colorProfile[key]) end
 
 function addon.CreateBottomDivider(parent)
     local divider = parent:CreateTexture(nil, "ARTWORK")
@@ -245,6 +247,7 @@ local function skinFrames()
         end
     end
     skinMenuBars()
+    addon.CastBar.Skin()
     if MainActionBar then
         if MainActionBar.BorderArt then MainActionBar.BorderArt:SetAlpha(0) end
         if MainActionBar.EndCaps then MainActionBar.EndCaps:SetAlpha(0) end

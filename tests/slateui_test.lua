@@ -179,6 +179,7 @@ assert(loadfile("SlateUI/LayerSwap.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/MinimapHeader.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/EditMode.lua"))("SlateUI", addon)
 assert(loadfile("SlateUI/BatchCraft.lua"))("SlateUI", addon)
+assert(loadfile("SlateUI/CastBar.lua"))("SlateUI", addon)
 C_TradeSkillUI = { CraftRecipe = function() end, CraftEnchant = function() end, hooks = {} }
 EventRegistry = { RegisterCallback = function() end }
 methods.RegisterUnitEvent = methods.RegisterEvent
