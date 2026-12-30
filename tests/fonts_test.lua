@@ -25,11 +25,19 @@ function GetFonts() return fontNames end
 
 local custom = "Interface\\AddOns\\Media\\Custom.ttf"
 local media = { Custom = custom, Broken = "Interface\\Missing.ttf", ["Arial Narrow"] = "Fonts\\ARIALN.TTF" }
-function LibStub()
-    return {
-        HashTable = function() return media end,
-        List = function() return { "Arial Narrow", "Broken", "Custom" } end,
-    }
+local shared = {}
+local library = {
+    LOCALE_BIT_western = 128,
+    HashTable = function() return media end,
+    List = function() return { "Arial Narrow", "Broken", "Custom" } end,
+    Register = function(_, kind, name, path, locales)
+        shared[#shared + 1] = { kind, name, path, locales }
+        return true
+    end,
+}
+function LibStub(_, silent)
+    assert(silent, "a missing LibSharedMedia must not raise an error")
+    return library
 end
 
 Settings = { VarType = { String = "string", Number = "number" } }
@@ -65,6 +73,9 @@ addon.Fonts.RegisterSettings({})
 local setting, sizeSetting = registered.SLATEUI_FONT, registered.SLATEUI_FONT_SCALE
 addon.Fonts.Apply()
 assert(parent.path == "Fonts\\FRIZQT__.TTF", "the Blizzard default leaves fonts alone")
+addon.Fonts.Apply()
+assert(#shared == 1 and shared[1][1] == "font" and shared[1][2] == "Roundex" and shared[1][3]:find("SlateUI")
+    and shared[1][4] == 128, "bundled fonts are shared once with other addons, and only the bundled ones")
 
 local labels = {}
 for _, option in ipairs(getOptions()) do labels[#labels + 1] = option.label end
@@ -123,4 +134,13 @@ locale = "enUS"
 addon.Fonts.Initialize()
 addon.Fonts.Apply()
 assert(SlateUIDB.font == "Roundex" and parent.path:find("Roundex"), "Roundex is the default")
+local later = {}
+local savedLibStub = LibStub
+LibStub = nil
+assert(loadfile("SlateUI/Fonts.lua"))("SlateUI", later)
+later.Fonts.Apply()
+shared = {}
+LibStub = savedLibStub
+later.Fonts.Apply()
+assert(#shared == 1, "fonts are shared when an addon loaded afterwards brings LibSharedMedia")
 io.write("Font tests passed\n")

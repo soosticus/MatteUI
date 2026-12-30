@@ -8,7 +8,7 @@ local builtIn = {
     { name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" },
     { name = "Friz Quadrata TT", path = "Fonts\\FRIZQT__.TTF" },
     { name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
-    { name = "Roundex", path = "Interface\\AddOns\\SlateUI\\Media\\Fonts\\RoundexRegular-aY94J.otf" },
+    { name = "Roundex", path = "Interface\\AddOns\\SlateUI\\Media\\Fonts\\RoundexRegular-aY94J.otf", bundled = true },
     { name = "Skurri", path = "Fonts\\SKURRI.TTF" },
 }
 local textGlobals = { "STANDARD_TEXT_FONT", "UNIT_NAME_FONT", "DAMAGE_TEXT_FONT" }
@@ -18,6 +18,7 @@ local originals, originalGlobals, previews = {}, {}, {}
 -- What was last written to fonts, mapped back to the values it replaced.
 local written = {}
 local previewCount = 0
+local shared = false
 
 local function normalize(path) return (path:lower():gsub("/", "\\")) end
 
@@ -80,8 +81,20 @@ local function collect()
     end
 end
 
+-- SlateUI does not ship LibSharedMedia; its fonts are offered once any loaded addon provides it.
+function Fonts.Share()
+    if shared then return end
+    local media = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if not media then return end
+    shared = true
+    for _, font in ipairs(builtIn) do
+        if font.bundled then media:Register("font", font.name, font.path, media.LOCALE_BIT_western) end
+    end
+end
+
 -- Safe to call repeatedly; addons that load later may bring new font objects.
 function Fonts.Apply()
+    Fonts.Share()
     local path = SlateUIDB.font and SlateUIDB.fontPath
     if path and not preview(path) then path = nil end
     local factor = scale()

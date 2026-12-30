@@ -5,7 +5,7 @@
 ## X-License: MIT
 ## SavedVariables: SlateUIDB
 ## SavedVariablesPerCharacter: SlateUICharacterDB
-## OptionalDeps: LayerSwap
+## OptionalDeps: LayerSwap, LibSharedMedia-3.0
 
 Fonts.lua
 MinimapButtons.lua
