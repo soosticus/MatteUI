@@ -4,6 +4,26 @@ MatteUI is packaged with the [BigWigs packager](https://github.com/BigWigsMods/p
 (`release.sh`). Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds
 `MatteUI-<tag>-forever.zip` (the packager appends the non-retail game type), uploads it to CurseForge and attaches it to a GitHub release.
 
+## Nightly releases
+
+`.github/workflows/nightly.yml` checks `main` every day at **06:30 UTC**
+(00:30 US Central standard time, 01:30 daylight time). It can also be run manually
+with **Run workflow** in GitHub Actions. GitHub may delay scheduled runs.
+
+The workflow compares `main` with the most recently published GitHub release
+containing a zip, including stable and nightly releases. If the commit is unchanged,
+it does nothing. Otherwise it runs syntax checks and tests, creates a
+`nightly-YYYYMMDD-alpha-<commit>` tag, and publishes an **alpha** to CurseForge and
+a GitHub prerelease. These tags do not trigger the separate `v*` release workflow.
+Nightly and tagged release jobs are serialized.
+
+A tag alone does not count as a successful release, so failed uploads are retried
+on the next run. The GitHub release zip is the completion marker; CurseForge must
+succeed before the packager uploads to GitHub. If the last release is not an
+ancestor of `main`, the workflow fails rather than guessing after a history rewrite.
+The existing `CF_API_KEY` secret and workflow write permissions are required.
+This workflow takes effect after it is merged into the repository's default branch.
+
 ## How versioning works
 
 - The TOC contains `## Version: @project-version@`. The packager replaces the token
