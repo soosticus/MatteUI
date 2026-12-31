@@ -10,6 +10,7 @@ local hooked = {}
 local walked = {}
 local insets = {}
 local lines = {}      -- texture -> thin line drawn in its place
+local thumbFills = {}  -- scrollbar texture -> flat overlay
 local tabs = {}       -- tab button -> { surface, highlight }
 local tracks = {}     -- progress bar -> { fill, ring }
 local sideTabs = {}   -- side tab -> outline
@@ -68,7 +69,7 @@ local rules = {
     { "^_?ui%-frame%-innertoptile", "hline", "border" },
     { "^_?ui%-frame%-", "hide" },
     { "^_?uiframe", "hide" },
-    { "^minimal%-scrollbar%-.*thumb", "fill", "border", 0.9 },
+    { "^minimal%-scrollbar%-.*thumb", "thumb", "border", 0.9 },
     { "^!?minimal%-scrollbar%-track", "fill", "background", 0.6 },
 }
 
@@ -111,6 +112,8 @@ local function paintTexture(texture, rule)
     local r, g, b = color(rule[3])
     if isLine(rule) then
         if lines[texture] then lines[texture]:SetColorTexture(r, g, b, 0.65) end
+    elseif rule[2] == "thumb" then
+        thumbFills[texture]:SetColorTexture(r, g, b, rule[4])
     elseif rule[2] == "rfill" then
         local hover = texture.GetDrawLayer and texture:GetDrawLayer() == "HIGHLIGHT"
         texture:SetVertexColor(r, g, b, hover and rule[5] or rule[4])
@@ -129,20 +132,24 @@ local function setThickness(line, vertical)
     if PixelUtil and PixelUtil[setter] then PixelUtil[setter](line, 1) else line[setter](line, 1) end
 end
 
-local function lineFor(texture, vertical)
-    local line = lines[texture]
-    if not line then
+local function replacementFor(texture, replacements)
+    local replacement = replacements[texture]
+    if not replacement then
         local parent = texture:GetParent()
-        line = parent:CreateTexture(nil, "OVERLAY", nil, 6)
-        lines[texture] = line
-        -- The line follows the original's visibility; the original itself stays transparent.
+        replacement = parent:CreateTexture(nil, "OVERLAY", nil, 6)
+        replacements[texture] = replacement
         if hooksecurefunc then
-            hooksecurefunc(texture, "Show", function() line:Show() end)
-            hooksecurefunc(texture, "Hide", function() line:Hide() end)
-            hooksecurefunc(texture, "SetShown", function(_, shown) line:SetShown(shown) end)
+            hooksecurefunc(texture, "Show", function() replacement:Show() end)
+            hooksecurefunc(texture, "Hide", function() replacement:Hide() end)
+            hooksecurefunc(texture, "SetShown", function(_, shown) replacement:SetShown(shown) end)
         end
-        if texture.IsShown then line:SetShown(texture:IsShown()) end
+        if texture.IsShown then replacement:SetShown(texture:IsShown()) end
     end
+    return replacement
+end
+
+local function lineFor(texture, vertical)
+    local line = replacementFor(texture, lines)
     line:ClearAllPoints()
     if vertical then
         line:SetPoint("TOP", texture, "TOP")
@@ -158,12 +165,23 @@ end
 local function apply(texture, rule)
     styled[texture] = rule
     if lines[texture] and not isLine(rule) then lines[texture]:SetAlpha(0) end
+    if thumbFills[texture] and rule[2] ~= "thumb" then
+        thumbFills[texture]:SetAlpha(0)
+        texture:SetAlpha(1)
+    end
     if isLine(rule) then
         texture:SetAlpha(0)
         lineFor(texture, rule[2] == "vline"):SetAlpha(1)
         paintTexture(texture, rule)
     elseif rule[2] == "hide" then
         texture:SetAlpha(0)
+    elseif rule[2] == "thumb" then
+        -- Blizzard reads the middle texture's atlas when resizing the thumb.
+        texture:SetAlpha(0)
+        local fill = replacementFor(texture, thumbFills)
+        fill:SetAllPoints(texture)
+        fill:SetAlpha(1)
+        paintTexture(texture, rule)
     elseif rule[2] == "ring" or rule[2] == "rfill" then
         addon.SetRoundedTexture(texture, rule[2] == "ring" and "ring" or "fill")
         paintTexture(texture, rule)
@@ -197,6 +215,7 @@ local function styleTexture(texture)
             elseif styled[self] then
                 styled[self] = nil
                 if lines[self] then lines[self]:SetAlpha(0) end
+                if thumbFills[self] then thumbFills[self]:SetAlpha(0) end
                 if self.SetDesaturated then self:SetDesaturated(false) end
                 self:SetAlpha(1)
                 self:SetVertexColor(1, 1, 1, 1)

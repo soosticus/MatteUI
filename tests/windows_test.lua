@@ -32,7 +32,7 @@ local function texture(atlas)
         self.points[#self.points + 1] = { point, relative, x, y }
     end
     function t:SetWidth(w) self.width = w end
-    function t:SetAllPoints() end
+    function t:SetAllPoints(target) self.allPoints = target end
     function t:SetDesaturated(on) self.desaturated = on end
     function t:GetDrawLayer() return self.layer end
     function t:RemoveMaskTexture(mask) self.removedMask = mask end
@@ -244,4 +244,34 @@ window.scripts.OnShow(window)
 assert(late.alpha == 0, "textures added later are skinned on show")
 assert(#hooks == hookCount + 1, "existing textures are not hooked twice")
 assert(#iconButtons == 1 and #borders == 1, "outlines are added once")
+
+local thumbMiddle = texture("minimal-scrollbar-small-thumb-middle")
+local thumb = frame({ thumbMiddle })
+thumbMiddle.parent = thumb
+W.Skin(thumb)
+assert(thumbMiddle:GetAtlas() == "minimal-scrollbar-small-thumb-middle",
+    "scrollbar resizing must still be able to read the middle atlas")
+local thumbFill = thumb.last
+assert(thumbFill ~= thumbMiddle and thumbFill.allPoints == thumbMiddle and thumbMiddle.alpha == 0,
+    "a flat overlay replaces the visible thumb art without replacing its atlas")
+assert(thumbFill.color[1] == 0.5 and thumbFill.color[4] == 0.9)
+thumbMiddle:SetAtlas("minimal-scrollbar-small-thumb-middle-over")
+assert(thumbMiddle:GetAtlas() == "minimal-scrollbar-small-thumb-middle-over" and thumb.last == thumbFill,
+    "hover changes preserve the new atlas and reuse the overlay")
+thumbMiddle:Hide()
+assert(not thumbFill.shown, "the overlay follows thumb visibility")
+thumbMiddle:Show()
+assert(thumbFill.shown)
+palette.border = { 0.7, 0.6, 0.5 }
+W.Paint()
+assert(thumbFill.color[1] == 0.7 and thumbMiddle:GetAtlas(), "theme repaint preserves the atlas")
+thumbMiddle:SetAtlas("SomeIcon")
+assert(thumbMiddle.alpha == 1 and thumbFill.alpha == 0, "unrecognized art restores the original")
+thumbMiddle:SetAtlas("minimal-scrollbar-small-thumb-middle-down")
+assert(thumbMiddle:GetAtlas() == "minimal-scrollbar-small-thumb-middle-down"
+    and thumbMiddle.alpha == 0 and thumbFill.alpha == 1 and thumb.last == thumbFill,
+    "returning to a thumb reuses and reveals the overlay")
+thumbMiddle:SetAtlas("common-button-tertiary")
+assert(thumbMiddle.alpha == 1 and thumbMiddle.color and thumbFill.alpha == 0,
+    "changing to another skinned atlas hides the thumb overlay")
 io.write("Window skin checks passed\n")
