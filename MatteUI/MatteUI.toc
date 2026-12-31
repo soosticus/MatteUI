@@ -6,6 +6,7 @@
 ## IconTexture: Interface\AddOns\MatteUI\Media\Icon
 ## X-License: MIT
 ## X-Website: https://github.com/soosticus/MatteUI
+## X-Curse-Project-ID: 1921636
 ## SavedVariables: MatteUIDB
 ## SavedVariablesPerCharacter: MatteUICharacterDB
 ## OptionalDeps: LayerSwap, LibSharedMedia-3.0
