@@ -19,6 +19,8 @@ LayerSwap.lua
 MinimapHeader.lua
 EditMode.lua
 BatchCraft.lua
+FlightTimes.lua
+Flight.lua
 CastBar.lua
 StatusBars.lua
 Windows.lua

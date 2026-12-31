@@ -6,6 +6,11 @@ All notable changes to MatteUI are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Flight-master tooltip estimates and a movable flight countdown, using bundled
+  InFlight measurements and learned route times.
+
 ## [0.1.0] - 2026-12-30
 
 First public alpha for the WoW Forever client (interface `16001`). Behavior has
